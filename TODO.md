@@ -58,12 +58,32 @@ already finished changes.
       `--tutor self` you mark yourself.
 - [ ] **Answers on several lines.** In the terminal a whole round has to fit on one line.
 
-## After the trial: planning
+## After the trial: split up the planner
 
-- [ ] **See your calendar.** The planner should read what you already have planned, instead of you
-      entering days off by hand (`dayoff 2027-01-05`). To decide first: which calendar, and whether a
-      busy afternoon takes the whole day off or only makes it lighter. Today a day is either free or off.
-- [ ] **Time per item.** Every item says 30 minutes, and nothing uses it.
+Your design, from a summary of your call, so check that it says what you meant. Each part does one job:
+
+- [ ] **Planner:** says what is expected today and this week, and never when in the day. It doesn't read
+      your calendar. It gives two things:
+      1. **Time per task,** such as "this takes 45 minutes", learned from your real sessions: which
+         topics take you longer, and how long you usually study.
+      2. **Required pace.** For example, 20 topics at an hour each with 10 days left is 2 hours a day.
+- [ ] **Shield:** blocks items, for example when you aren't free.
+- [ ] **Scheduler:** separate, outside this module. Takes what is left after Shield and puts it into your
+      free time, such as 12-3 and 5-6. This is the part that reads your calendar.
+- [ ] **Stress test:** its own part with its own report, from the best case (more free time, faster
+      learning) to the worst (sick for a week, extra commitments). Today it is inside the planner and
+      only tests bad weeks.
+
+What is missing today:
+
+- [ ] **Session times don't reach the planner.** The trial log notes how many minutes each session took,
+      but nothing uses it yet. Every item says 30 minutes. In the chat version, the minutes include any
+      breaks you take.
+
+Suggestions, not decided:
+
+- The scheduler decides whether you are behind, by comparing the required pace with your real free time.
+- Days off move to the scheduler. `dayoff` is only for the trial.
 
 ## After the trial: Stats 120B content
 
