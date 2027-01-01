@@ -5,7 +5,7 @@ test_shield.py — What happens when Shield turns items down.
 from academic_engine import engine
 from academic_engine.adapters import stats
 from academic_engine.data.stats120b import STATS120B_CONTENT, STATS120B_EXAMS, STATS120B_START
-from academic_engine.stores import progress as progress_store
+from academic_engine.stores.storage import FileStorage
 from academic_engine.types import (
     ContentPackage, EngineInput, ProgressRow, RejectedItem, ShieldResult,
 )
@@ -32,7 +32,7 @@ def run(today, refuse, tmp_path, done=0, free=()):
         ProgressRow(f"stats120b-T{n:02d}", "stats120b", 0.9, 0.9, "2027-01-10", today, 1, 1)
         for n in range(1, done + 1)
     ]
-    progress_store.save(rows, str(tmp_path))
+    FileStorage(str(tmp_path)).save_progress(rows)
     shield = FakeShield(refuse)
     out = engine.run(EngineInput(
         content_package=ContentPackage("stats120b", {}, ITEMS), available_days=list(free),

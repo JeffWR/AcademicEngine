@@ -89,6 +89,8 @@ class ProgressRow:
     repetitions: int = 0         # passes in a row
     interval_days: int = 0       # days between the last session and the next review
     ease: float = 2.5            # how fast the interval grows
+    weak_spots: list[str] = field(default_factory=list)  # missed on the first try last time
+    feedback: str = ""           # the tutor's note from the last session
 
 
 @dataclass
@@ -174,16 +176,19 @@ class RecordingEntry:
     transcript: str         # full conversation text
     scores: list[float]     # overall score after each round of testing
     weak_spots: list[str] = field(default_factory=list)  # questions missed on the first try
+    feedback: str = ""
 
 
 @dataclass
 class ProgressUpdate:
-    """What the StudyLoop writes back into ProgressStore."""
+    """What a study loop writes back into the Progress table."""
     topic_id: str
     course_id: str
     new_mastery_score: float
     new_last_score: float
     reviewed_on: str        # ISO date
+    weak_spots: list[str] = field(default_factory=list)
+    feedback: str = ""
 
 
 @dataclass

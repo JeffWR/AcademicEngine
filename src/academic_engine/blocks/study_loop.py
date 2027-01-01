@@ -67,6 +67,7 @@ def run(loop_input: StudyLoopInput, student: Student) -> StudyLoopOutput:
             new_mastery_score=round(scores[-1], 2),
             new_last_score=round(scores[0], 2),
             reviewed_on=loop_input.today,
+            weak_spots=weak_spots,
         )
         talk.show(f"First try {scores[0]:.0%}, final {scores[-1]:.0%}.")
 
@@ -74,7 +75,7 @@ def run(loop_input: StudyLoopInput, student: Student) -> StudyLoopOutput:
         update=update,
         recording=RecordingEntry(
             session_id=str(uuid.uuid4()),
-            timestamp=datetime.now().isoformat(),
+            timestamp=datetime.now().astimezone().isoformat(),
             topic_id=row.topic_id,
             transcript="\n".join(talk.lines),
             scores=scores,

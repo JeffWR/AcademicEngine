@@ -25,7 +25,8 @@ from datetime import date
 
 from academic_engine import types
 from academic_engine.ports import input_port, output_port
-from academic_engine.stores import course_content, progress as progress_store, recording
+from academic_engine.stores import course_content, progress as progress_store
+from academic_engine.stores.storage import FileStorage, Storage
 from academic_engine.blocks import (
     digital_brain,
     planner,
@@ -38,13 +39,18 @@ from academic_engine.blocks import (
 Push = Callable[[list[types.StudyItem]], types.ShieldResult]
 
 
-def run(engine_input: types.EngineInput, push: Push = shield_proxy.push) -> types.EngineOutput:
+def run(
+    engine_input: types.EngineInput,
+    push: Push = shield_proxy.push,
+    storage: Storage | None = None,             # None = files in engine_input.state_dir
+) -> types.EngineOutput:
     # ── 1. InputPort ─────────────────────────────────────────────────────────
     validated_input = input_port.run(engine_input)
     today = validated_input.today or date.today().isoformat()
     start_date = validated_input.start_date or today
 
-    course_rows, progress_rows = _load_tables(validated_input)
+    storage = storage or FileStorage(validated_input.state_dir)
+    course_rows, progress_rows = _load_tables(validated_input, storage)
 
     # ── 5 and 6. Plan, push, and replan whatever Shield rejects ───────────────
     shield_result = types.ShieldResult(accepted=[], rejected=[])
@@ -102,10 +108,14 @@ def run(engine_input: types.EngineInput, push: Push = shield_proxy.push) -> type
 
 
 def study(
-    engine_input: types.EngineInput, topic_id: str, student: study_loop.Student
+    engine_input: types.EngineInput,
+    topic_id: str,
+    student: study_loop.Student,
+    storage: Storage | None = None,
 ) -> types.StudyLoopOutput:
     validated_input = input_port.run(engine_input)
-    course_rows, progress_rows = _load_tables(validated_input)
+    storage = storage or FileStorage(validated_input.state_dir)
+    course_rows, progress_rows = _load_tables(validated_input, storage)
     row = next((r for r in course_rows if r.topic_id == topic_id), None)
     if row is None:
         raise ValueError(f"No topic '{topic_id}' in this course")
@@ -127,16 +137,14 @@ def study(
         ),
         student,
     )
-    recording.save(result.recording, row.course_id, validated_input.state_dir)
+    storage.save_recording(result.recording, row.course_id)
     if result.update:
-        progress_store.save(
-            progress_store.apply(progress_rows, result.update), validated_input.state_dir
-        )
+        storage.save_progress(progress_store.apply(progress_rows, result.update))
     return result
 
 
 def _load_tables(
-    engine_input: types.EngineInput,
+    engine_input: types.EngineInput, storage: Storage
 ) -> tuple[list[types.CourseRow], list[types.ProgressRow]]:
     """Steps 2-4: course content, stamped by the digital brain, plus saved progress."""
     course_rows = course_content.load(engine_input.content_package.items)
@@ -144,4 +152,5 @@ def _load_tables(
     known_ids = {k.topic_id for k in known if k.already_known}
     for row in course_rows:
         row.already_known = row.topic_id in known_ids
-    return course_rows, progress_store.load(course_rows, engine_input.state_dir)
+    saved = storage.load_progress(engine_input.content_package.course_id)
+    return course_rows, progress_store.load(course_rows, saved)
