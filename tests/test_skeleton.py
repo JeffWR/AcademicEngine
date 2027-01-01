@@ -10,6 +10,7 @@ from academic_engine import engine
 from academic_engine.types import (
     EngineInput,
     ContentPackage,
+    Exam,
     TopicItem,
     EngineOutput,
     ProgressReport,
@@ -54,6 +55,9 @@ def fake_input() -> EngineInput:
             "2027-01-09",
             "2027-01-10",
         ],
+        exams=[Exam(name="Midterm", date="2027-02-03")],
+        start_date="2027-01-04",
+        today="2027-01-06",
     )
 
 

@@ -20,6 +20,20 @@ kind vocabulary used here:
 
 from pathlib import Path
 from academic_engine.adapters.stats import StatsRawContent
+from academic_engine.types import Exam
+
+# Quarter start: TUTOR_PROTOCOL.md, "quarter starts Mon Jan 4, 2027".
+STATS120B_START = "2027-01-04"
+
+STATS120B_EXAMS = [
+    # PLACEHOLDER: the course files only say "~week 5 (verify)". This is the
+    # Wednesday lecture of week 5, and "covers T01-T11" (weeks 1-4) is also a
+    # guess. Replace both from Canvas, then set is_placeholder=False.
+    Exam(name="Midterm", date="2027-02-03",
+         last_topic_id="stats120b-T11", is_placeholder=True),
+    # Confirmed: 01_COURSE_DOSSIER.md, Fri Mar 19, 8:00-10:00am, cumulative.
+    Exam(name="Final", date="2027-03-19"),
+]
 
 _BASE   = Path("/Users/jeffwr/Desktop/WINTER(Q2)/STATS120B_ProbStats2")
 _SLIDES = _BASE / "sources" / "ucsb_slides"

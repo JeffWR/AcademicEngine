@@ -93,6 +93,8 @@ class StudyItem:
     details: dict = field(default_factory=dict)
     resource_refs: list[str] = field(default_factory=list)
     duration_minutes: int = 30
+    day: str = ""          # ISO date the Planner put this item on
+    why: str = ""          # the Planner's reason, in plain words
 
 
 @dataclass
@@ -105,11 +107,20 @@ class RejectedItem:
 # ─── Planner types ────────────────────────────────────────────────────────────
 
 @dataclass
+class Exam:
+    """One exam the Planner works back from."""
+    name: str
+    date: str                     # ISO date
+    last_topic_id: str = ""       # covers topics up to and including this one; "" = all
+    is_placeholder: bool = False  # True = a guess, not a confirmed date
+
+
+@dataclass
 class PaceStatus:
-    on_track: bool
-    days_remaining: int
-    topics_remaining: int
-    projected_finish_date: str  # ISO date
+    flag: str                   # "on_track" | "behind" | "lock_in"
+    days_remaining: int         # days until the next exam
+    topics_remaining: int       # topics not finished yet
+    projected_finish_date: str  # ISO date the last topic is planned to end; "" if none planned
 
 
 @dataclass
@@ -128,7 +139,10 @@ class StressTestResult:
 class PlannerInput:
     course_rows: list[CourseRow]
     progress: list[ProgressRow]
-    available_days: list[str]       # ISO dates the user is free
+    exams: list[Exam]
+    start_date: str                 # ISO date the plan began; "behind" is measured from here
+    today: str                      # ISO date; passed in so the same input gives the same plan
+    available_days: list[str] = field(default_factory=list)  # not used by the Planner yet
     shield_rejections: list[RejectedItem] = field(default_factory=list)
 
 
@@ -138,7 +152,7 @@ class PlannerOutput:
     this_week: list[StudyItem]
     pace: PaceStatus
     warnings: list[str]
-    stress_test: StressTestResult
+    stress_test: Optional[StressTestResult] = None  # None = not run (a later step)
 
 
 # ─── Study loop types ─────────────────────────────────────────────────────────
@@ -190,7 +204,7 @@ class ProgressReport:
     course_id: str
     date: str
     mastery_summary: dict[str, float]   # topic_id -> mastery_score
-    pace_status: str                    # "on_track" | "at_risk" | "behind"
+    pace_status: str                    # same values as PaceStatus.flag
     warnings: list[str]
 
 
@@ -228,6 +242,9 @@ class EngineInput:
     """The single object that enters this module."""
     content_package: ContentPackage
     available_days: list[str]       # ISO dates
+    exams: list[Exam] = field(default_factory=list)
+    start_date: str = ""            # ISO date the plan began; "" = today
+    today: str = ""                 # ISO date; "" = the real date
 
 
 # ─── Swarm view types ────────────────────────────────────────────────────────

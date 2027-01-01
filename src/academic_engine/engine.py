@@ -9,7 +9,7 @@ Cycle:
   2. CourseContent   loads rows from the content package
   3. DigitalBrain    stamps already_known onto each row
   4. Progress        seeds / loads mastery rows
-  5. Planner         builds today's list + pace + stress test
+  5. Planner         builds today's list + this week + pace flag
   6. StudyLoop       runs once per today-item (stub: one pass each)
      └─ writes back to Progress and RecordingStore after each item
   7. ShieldProxy     pushes today's items to Shield
@@ -17,6 +17,8 @@ Cycle:
   8. OutputPort      packages EngineOutput for Project Hub
   9. SwarmView       builds a read-only snapshot (available after cycle)
 """
+
+from datetime import date
 
 from academic_engine import types
 from academic_engine.ports import input_port, output_port
@@ -33,6 +35,8 @@ from academic_engine.blocks import (
 def run(engine_input: types.EngineInput) -> types.EngineOutput:
     # ── 1. InputPort ─────────────────────────────────────────────────────────
     validated_input = input_port.run(engine_input)
+    today = validated_input.today or date.today().isoformat()
+    start_date = validated_input.start_date or today
 
     # ── 2. CourseContentStore ────────────────────────────────────────────────
     course_rows = course_content.load(validated_input.content_package.items)
@@ -54,6 +58,9 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
         types.PlannerInput(
             course_rows=course_rows,
             progress=progress_rows,
+            exams=validated_input.exams,
+            start_date=start_date,
+            today=today,
             available_days=validated_input.available_days,
             shield_rejections=shield_rejections,
         )
@@ -87,6 +94,9 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
             types.PlannerInput(
                 course_rows=course_rows,
                 progress=progress_rows,
+                exams=validated_input.exams,
+                start_date=start_date,
+                today=today,
                 available_days=validated_input.available_days,
                 shield_rejections=shield_result.rejected,
             )
@@ -95,13 +105,12 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
     # ── 8. OutputPort ─────────────────────────────────────────────────────────
     course_id = validated_input.content_package.course_id
     mastery_summary = {r.topic_id: r.mastery_score for r in progress_rows}
-    pace_label = "on_track" if planner_output.pace.on_track else "behind"
 
     progress_report = types.ProgressReport(
         course_id=course_id,
-        date=planner_output.pace.projected_finish_date,
+        date=today,
         mastery_summary=mastery_summary,
-        pace_status=pace_label,
+        pace_status=planner_output.pace.flag,
         warnings=planner_output.warnings,
     )
 
