@@ -1,0 +1,74 @@
+# To do
+
+What to set up, expand or change. Tick things off as they are done.
+
+## Before or during the two-week trial
+
+- [ ] **Try one real session with Claude.** Everything so far was tested with a stand-in for Claude.
+      The chat version needs no setup: `study T01 --tutor chat --state /tmp/try`.
+- [ ] **Set up the API key,** if you want Claude in the terminal. Steps are in the README.
+- [ ] **Put in the real midterm date and the topics it covers.** February 3 and T01-T11 are guesses,
+      and the plan before the midterm depends on them. Change `STATS120B_EXAMS` in `data/stats120b.py`.
+- [ ] **Compare the topic order and exam weights with your syllabus.** They come from your December
+      notes, and most of the material is from UCSB's version of the course.
+- [ ] **Review the trial** with the `report` command, and add what you find to this list.
+
+## After the trial: split off the course builder
+
+The big redesign. Written down from a summary of your call, so check that it says what you meant.
+
+- [ ] **Course builder:** a separate system or agent that researches a course, takes your uploads as
+      homework and slides arrive through the quarter, and puts out finished course packages in one
+      fixed format.
+- [ ] **This engine gets smaller:** it no longer needs internet research or uploads. The dispatcher and
+      the subject adapters may go.
+- [ ] **New input port:** takes only finished packages and later updates, with a strict checker in front.
+- [ ] **Fixed IDs:** every topic keeps its ID for good, so an update never loses your progress. Today
+      homework, exams and some lectures get their ID from their position in the list, which would
+      shift if something were added in the middle.
+- [ ] **Updates replan only what changed:** changed content marks its topics, and the planner redoes
+      that part.
+
+To decide first: what exactly is in a package, and what happens to your score when a topic you have
+already finished changes.
+
+## After the trial: parts that are still stand-ins
+
+- [ ] **Shield:** connect the real one. The stand-in accepts everything.
+- [ ] **Digital brain:** only a port, so every topic counts as new.
+- [ ] **Supabase:** ready but not connected. Decide whether to copy over the progress saved in files,
+      which doesn't happen by itself.
+
+## After the trial: teaching
+
+- [ ] **Timed mock exams.** Practice exams are done in text, without a timer.
+- [ ] **Give Claude the slides and homework.** It gets key facts, questions and file names, but not
+      the PDFs, so you have to paste homework problems in.
+- [ ] **Remember mistakes for longer.** Only the last session's weak spots and feedback reach the next one.
+- [ ] **Mix weak earlier topics into a session.** Each session covers one topic; older ones come back
+      only as separate reviews.
+- [ ] **Check Claude's marking.** Compare some of its marks with the worked answers. With
+      `--tutor self` you mark yourself.
+- [ ] **Answers on several lines.** In the terminal a whole round has to fit on one line.
+
+## After the trial: planning
+
+- [ ] **Days off.** The planner can work around them, but the terminal has no way to enter them yet.
+- [ ] **Time per item.** Every item says 30 minutes, and nothing uses it.
+
+## After the trial: Stats 120B content
+
+- [ ] T17, T18 and T19 have no slide deck, and T18 has no links at all.
+- [ ] T07 has no practice questions. T02, T08 and T11 have one each.
+- [ ] Problem Sets 2, 3, 4 and 6, the MT2 practice problems and the final have no solutions linked.
+- [ ] Every homework and exam counts as calculation, even when it has proofs.
+- [ ] The course folder's location is written into `data/stats120b.py`. Moving the folder breaks the links.
+
+## After the trial: other courses
+
+Some of this goes away if the course builder replaces the adapters.
+
+- [ ] Load CS 161 and CS 171. The terminal only knows Stats 120B.
+- [ ] Try the CS and Econ adapters on real courses. They have only seen made-up content.
+- [ ] CS marks every exam as coding, even one that is mostly proofs.
+- [ ] CS homework doesn't say which topics it covers, so the planner can't schedule it.
