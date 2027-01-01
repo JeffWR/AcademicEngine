@@ -1,21 +1,22 @@
 """
-engine.py — Wires every block together and runs one full cycle.
+engine.py — Wires every block together.
 
 This is the only file that knows the order of blocks.
 No block imports any other block; they all import only from types.py.
 
-Cycle:
+run()    the daily cycle: what should I do today?
   1. InputPort       validates the incoming EngineInput
   2. CourseContent   loads rows from the content package
   3. DigitalBrain    stamps already_known onto each row
-  4. Progress        seeds / loads mastery rows
+  4. Progress        loads the saved mastery rows
   5. Planner         builds today's list + this week + pace flag
-  6. StudyLoop       runs once per today-item (stub: one pass each)
-     └─ writes back to Progress and RecordingStore after each item
-  7. ShieldProxy     pushes today's items to Shield
+  6. ShieldProxy     pushes today's items to Shield
      └─ rejected items loop back to Planner with the reason
-  8. OutputPort      packages EngineOutput for Project Hub
-  9. SwarmView       builds a read-only snapshot (available after cycle)
+  7. OutputPort      packages EngineOutput
+  8. SwarmView       builds a read-only snapshot
+
+study()  one session on one item, whenever you sit down to study:
+  StudyLoop runs the session, then Progress and Recording are saved.
 """
 
 from datetime import date
@@ -38,18 +39,7 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
     today = validated_input.today or date.today().isoformat()
     start_date = validated_input.start_date or today
 
-    # ── 2. CourseContentStore ────────────────────────────────────────────────
-    course_rows = course_content.load(validated_input.content_package.items)
-
-    # ── 3. DigitalBrainPort — stamp already_known ────────────────────────────
-    topic_ids = [row.topic_id for row in course_rows]
-    known_topics = digital_brain.query(topic_ids)
-    known_map = {kt.topic_id: kt.already_known for kt in known_topics}
-    for row in course_rows:
-        row.already_known = known_map.get(row.topic_id, False)
-
-    # ── 4. ProgressStore — seed ───────────────────────────────────────────────
-    progress_rows = progress_store.load(course_rows, validated_input.state_dir)
+    course_rows, progress_rows = _load_tables(validated_input)
 
     # ── 5. Planner — first pass (no rejections yet) ───────────────────────────
     shield_rejections: list[types.RejectedItem] = []
@@ -66,25 +56,7 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
         )
     )
 
-    # ── 6. StudyLoop — one pass per today-item ────────────────────────────────
-    for item in planner_output.today:
-        loop_result = study_loop.run(
-            types.StudyLoopInput(
-                item=item,
-                course_rows=course_rows,
-                progress=progress_rows,
-            )
-        )
-        # write feedback back into the live progress list
-        updated_map = {r.topic_id: r for r in loop_result.updated_progress}
-        progress_rows = [
-            updated_map.get(r.topic_id, r) for r in progress_rows
-        ]
-        # save the session recording
-        recording.save(loop_result.recording, course_rows[0].course_id, validated_input.state_dir)
-    progress_store.save(progress_rows, validated_input.state_dir)
-
-    # ── 7. ShieldProxy — push today's items ───────────────────────────────────
+    # ── 6. ShieldProxy — push today's items ───────────────────────────────────
     shield_result = shield_proxy.push(planner_output.today)
 
     # Rejected items go back to the planner.
@@ -103,7 +75,7 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
             )
         )
 
-    # ── 8. OutputPort ─────────────────────────────────────────────────────────
+    # ── 7. OutputPort ─────────────────────────────────────────────────────────
     course_id = validated_input.content_package.course_id
     mastery_summary = {r.topic_id: r.mastery_score for r in progress_rows}
 
@@ -123,7 +95,53 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
         shield_result=shield_result,
     )
 
-    # ── 9. SwarmView — read-only snapshot (caller may use it) ─────────────────
+    # ── 8. SwarmView — read-only snapshot (caller may use it) ─────────────────
     engine_output.swarm = swarm_view.snapshot(course_rows, progress_rows)
 
     return engine_output
+
+
+def study(
+    engine_input: types.EngineInput, topic_id: str, student: study_loop.Student
+) -> types.StudyLoopOutput:
+    validated_input = input_port.run(engine_input)
+    course_rows, progress_rows = _load_tables(validated_input)
+    row = next((r for r in course_rows if r.topic_id == topic_id), None)
+    if row is None:
+        raise ValueError(f"No topic '{topic_id}' in this course")
+    studied = {p.topic_id for p in progress_rows if p.mastery_score >= types.GOAL_MASTERY}
+
+    if row.content_type != "lecture":
+        activity = "practice"
+    elif topic_id in studied:
+        activity = "review"
+    else:
+        activity = "learn"
+
+    result = study_loop.run(
+        types.StudyLoopInput(
+            item=types.StudyItem(topic_id, row.content_type, row.kind, activity=activity),
+            course_rows=course_rows,
+            progress=progress_rows,
+            today=validated_input.today or date.today().isoformat(),
+        ),
+        student,
+    )
+    recording.save(result.recording, row.course_id, validated_input.state_dir)
+    if result.update:
+        progress_store.save(
+            progress_store.apply(progress_rows, result.update), validated_input.state_dir
+        )
+    return result
+
+
+def _load_tables(
+    engine_input: types.EngineInput,
+) -> tuple[list[types.CourseRow], list[types.ProgressRow]]:
+    """Steps 2-4: course content, stamped by the digital brain, plus saved progress."""
+    course_rows = course_content.load(engine_input.content_package.items)
+    known = digital_brain.query([row.topic_id for row in course_rows])
+    known_ids = {k.topic_id for k in known if k.already_known}
+    for row in course_rows:
+        row.already_known = row.topic_id in known_ids
+    return course_rows, progress_store.load(course_rows, engine_input.state_dir)

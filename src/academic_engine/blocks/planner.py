@@ -19,6 +19,7 @@ available_days. There is no daily study-time limit.
 
 from datetime import date, timedelta
 from academic_engine.types import (
+    GOAL_MASTERY,
     CourseRow,
     Exam,
     PaceStatus,
@@ -27,7 +28,6 @@ from academic_engine.types import (
     StudyItem,
 )
 
-DONE_MASTERY = 0.7    # a topic counts as finished at this mastery score
 LOCK_IN_RATIO = 2.0   # behind AND needing this many times the planned pace
 WEEK_DAYS = 7         # "this week" = today plus the next 6 days
 
@@ -44,7 +44,7 @@ def run(planner_input: PlannerInput) -> PlannerOutput:
     mastery = {p.topic_id: p.mastery_score for p in planner_input.progress}
     unfinished = [
         t for t in topics
-        if not t.already_known and mastery.get(t.topic_id, 0.0) < DONE_MASTERY
+        if not t.already_known and mastery.get(t.topic_id, 0.0) < GOAL_MASTERY
     ]
 
     original = _schedule(topics, topics, exams, start)

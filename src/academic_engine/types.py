@@ -20,6 +20,10 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 
+# A topic counts as learned at this mastery. The Planner and StudyLoop share it.
+GOAL_MASTERY = 0.7
+
+
 # ─── Adapter output types (shared contract between adapters and the engine) ───
 
 @dataclass
@@ -96,6 +100,7 @@ class StudyItem:
     details: dict = field(default_factory=dict)
     resource_refs: list[str] = field(default_factory=list)
     duration_minutes: int = 30
+    activity: str = "learn"   # "learn" | "review" | "practice"
     day: str = ""          # ISO date the Planner put this item on
     why: str = ""          # the Planner's reason, in plain words
 
@@ -167,7 +172,8 @@ class RecordingEntry:
     timestamp: str          # ISO datetime
     topic_id: str
     transcript: str         # full conversation text
-    scores: list[float]     # one score per test attempt
+    scores: list[float]     # overall score after each round of testing
+    weak_spots: list[str] = field(default_factory=list)  # questions missed on the first try
 
 
 @dataclass
@@ -185,11 +191,12 @@ class StudyLoopInput:
     item: StudyItem
     course_rows: list[CourseRow]
     progress: list[ProgressRow]
+    today: str              # ISO date
 
 
 @dataclass
 class StudyLoopOutput:
-    updated_progress: list[ProgressRow]  # rows that changed
+    update: Optional[ProgressUpdate]     # None when stopped before the first test ended
     recording: RecordingEntry
     passed: bool             # True when mastery goal reached
 
