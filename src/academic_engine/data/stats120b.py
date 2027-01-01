@@ -21,7 +21,9 @@ kind vocabulary used here:
   "proof"       — T07, T11: formal argument required
 """
 
+import warnings
 from pathlib import Path
+from academic_engine.adapters.practice_bank import parse_practice_bank, parse_recall_cards
 from academic_engine.adapters.stats import StatsRawContent
 from academic_engine.types import Exam
 
@@ -516,3 +518,23 @@ STATS120B_CONTENT = StatsRawContent(
 
     videos=[],  # per-topic videos are embedded in each slide dict above
 )
+
+
+def _add_questions(content: StatsRawContent) -> None:
+    """
+    Attach test questions from your notes. They are read from the course folder
+    each time, so questions you add to PRACTICE_BANK.md show up by themselves.
+    """
+    bank = _BASE / "exams_practice" / "PRACTICE_BANK.md"
+    brain = _BASE / "STATS120B_BRAIN.md"
+    if not (bank.exists() and brain.exists()):
+        warnings.warn(f"No practice questions loaded: {_BASE} was not found")
+        return
+    from_bank = parse_practice_bank(bank.read_text(encoding="utf-8"))
+    from_brain = parse_recall_cards(brain.read_text(encoding="utf-8"))
+    for topic in content.slides:
+        short_id = topic["topic_id"].rsplit("-", 1)[1]
+        topic["questions"] = from_bank.get(short_id, []) + from_brain.get(short_id, [])
+
+
+_add_questions(STATS120B_CONTENT)

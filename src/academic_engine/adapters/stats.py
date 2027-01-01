@@ -15,7 +15,8 @@ StatsRawContent shape (locked):
                       extra_refs?,    ← additional PDFs for this topic
                       exam_weight?,   ← 1-3 difficulty signal for planner
                       key?,           ← key formulas string for study loop
-                      videos?}]       ← [{title, url}] embedded per-topic
+                      videos?,        ← [{title, url}] embedded per-topic
+                      questions?}]    ← [{prompt, answer, source}] for the study loop
   problem_sets: list[{number, topics, file_path,
                       solution_path?}]  ← solution PDF added to resource_refs
   exams:        list[{name, topics, file_path,
@@ -64,6 +65,7 @@ def run(raw: StatsRawContent) -> NormalizedContent:
                 "exam_weight": s.get("exam_weight", 1),
                 "key": s.get("key", ""),
                 "videos": s.get("videos", []),
+                "questions": s.get("questions", []),
             },
             resource_refs=refs,
         ))
