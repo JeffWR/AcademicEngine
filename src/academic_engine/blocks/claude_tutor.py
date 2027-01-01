@@ -81,7 +81,7 @@ def run(loop_input: StudyLoopInput, student: Student, send: Send | None = None) 
     talk = Conversation(student)
     try:
         return _teach(loop_input, talk, send or connect())
-    except Stopped:
+    except (Stopped, KeyboardInterrupt):        # Ctrl-C while Claude is replying counts as quit
         talk.show("Stopped.")
         return lesson.unscored(loop_input, talk.transcript)
     except TutorUnavailable as problem:

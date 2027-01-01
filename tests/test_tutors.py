@@ -180,6 +180,25 @@ def test_quit_keeps_the_conversation_but_no_score_and_q_is_an_answer():
     assert out.update is None and "You: q" in out.recording.transcript
 
 
+def test_ctrl_c_while_claude_is_replying_keeps_the_conversation(tmp_path, monkeypatch):
+    replies = [says("What is bias?")]
+
+    def claude(system, messages):
+        if not replies:
+            raise KeyboardInterrupt
+        return replies.pop()
+
+    monkeypatch.setattr(claude_tutor, "connect", lambda: claude)
+    item = TopicItem("c-T01", "c", "Estimators", "lecture", "proof", {})
+    out = engine.study(
+        EngineInput(ContentPackage("c", {}, [item]), [], str(tmp_path), today="2027-01-04"),
+        "c-T01", Student("my answer"), loop=claude_tutor.run, fallback=chat_tutor.run,
+    )
+    saved = [p.read_text() for p in (tmp_path / "c" / "recordings").iterdir()]
+    assert out.update is None and len(saved) == 1
+    assert "What is bias?" in saved[0] and "You: my answer" in saved[0]
+
+
 def test_the_chat_takes_over_where_the_api_stopped(tmp_path, monkeypatch):
     claude = Claude(says("What is bias?"), TutorUnavailable("the API limit is reached for now"))
     monkeypatch.setattr(claude_tutor, "connect", lambda: claude)
