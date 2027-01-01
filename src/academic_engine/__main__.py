@@ -5,6 +5,7 @@ __main__.py — Run the module from the terminal.
   python -m academic_engine week           the next 7 days
   python -m academic_engine study [T01]    study one item (default: first on today's list)
   python -m academic_engine graph          the course graph, as Mermaid text
+  python -m academic_engine report         what happened in the last 14 days (--days N)
 
   --tutor claude      Claude teaches you through the API (the default). If that
                       doesn't work, it switches to the chat version by itself.
@@ -33,7 +34,7 @@ try:
 except ImportError:
     pass
 
-from academic_engine import engine
+from academic_engine import engine, trial_log
 from academic_engine.adapters import dispatcher
 from academic_engine.blocks import chat_tutor, claude_tutor, study_loop, swarm_view
 from academic_engine.data import stats120b
@@ -76,24 +77,41 @@ class TerminalStudent:
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="academic_engine", description="Plan and study Stats 120B.")
-    parser.add_argument("command", choices=["today", "week", "study", "graph"])
+    parser.add_argument("command", choices=["today", "week", "study", "graph", "report"])
     parser.add_argument("topic", nargs="?", help="for study: a topic such as T01 or ps-01")
     parser.add_argument("--tutor", choices=list(TUTORS), default="claude")
     parser.add_argument("--method", default="", help="exam-prep-coach (default), ask-first, or a file")
     parser.add_argument("--storage", choices=["files", "supabase"], default="files")
     parser.add_argument("--date", default=date.today().isoformat(), help="YYYY-MM-DD")
     parser.add_argument("--state", default=str(DEFAULT_STATE), help="folder for progress and recordings")
+    parser.add_argument("--days", type=int, default=14, help="for report: how many days to look back")
     args = parser.parse_args(arguments)
 
+    log = trial_log.TrialLog(args.state, args.date)
     try:
-        engine_input = _stats120b(args.date, args.state)
-        storage = supabase_storage.connect() if args.storage == "supabase" else FileStorage(args.state)
-        if args.command == "study":
-            return _study(engine_input, args.topic, storage, args.tutor, args.method)
-        output = engine.run(engine_input, storage=storage)
+        if args.command == "report":                        # reading the log is not using the system
+            print(trial_log.report(args.state, args.date, args.days))
+            return 0
+        log.add("command", command=args.command, topic=args.topic, tutor=args.tutor,
+                method=args.method, storage=args.storage)
+        return _run(args, log)
     except ValueError as error:
+        if args.command != "report":
+            log.error(error)
         print(error, file=sys.stderr)
         return 1
+    except BaseException as error:                          # a bug or Ctrl-C: note it, don't hide it
+        log.error(error)
+        raise
+
+
+def _run(args: argparse.Namespace, log: trial_log.TrialLog) -> int:
+    engine_input = _stats120b(args.date, args.state)
+    storage = supabase_storage.connect() if args.storage == "supabase" else FileStorage(args.state)
+    if args.command == "study":
+        return _study(engine_input, args.topic, storage, args.tutor, args.method, log)
+    output = engine.run(engine_input, storage=storage)
+    log.plan(output)
 
     if args.command == "graph":
         print(swarm_view.to_mermaid(output.swarm))
@@ -117,19 +135,23 @@ def _stats120b(today: str, state_dir: str) -> EngineInput:
 
 
 def _study(
-    engine_input: EngineInput, topic: str | None, storage: Storage, tutor: str, method: str
+    engine_input: EngineInput, topic: str | None, storage: Storage, tutor: str, method: str,
+    log: trial_log.TrialLog,
 ) -> int:
     if topic:
         ids = [item.topic_id for item in engine_input.content_package.items]
         wanted = topic.lower()
         topic_id = next((i for i in ids if i.lower() == wanted or i.lower().endswith(f"-{wanted}")), topic)
     else:
-        today = engine.run(engine_input, storage=storage).pushed_items
+        output = engine.run(engine_input, storage=storage)
+        log.plan(output)
+        today = output.pushed_items
         if not today:
             print("Nothing planned today. Name a topic to study anyway, for example: study T01")
             return 0
         topic_id = today[0].topic_id
-    loop, fallback = TUTORS[tutor]
+    main_loop, backup = TUTORS[tutor]
+    loop, fallback = log.watch((tutor, main_loop), ("chat", backup) if backup else None)
     result = engine.study(
         engine_input, topic_id, TerminalStudent(), storage, loop=loop, fallback=fallback, method=method
     )

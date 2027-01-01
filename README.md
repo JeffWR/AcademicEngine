@@ -25,6 +25,20 @@ PYTHONPATH=src python -m academic_engine today --date 2027-01-20 --state /tmp/tr
 
 Progress and recordings are saved in `state/`, which git ignores.
 
+## Review how it went
+
+Every command, plan, study session, tutor switch and error is noted in
+`state/trial_log.jsonl`. To sum up the last two weeks:
+
+```
+PYTHONPATH=src python -m academic_engine report
+PYTHONPATH=src python -m academic_engine report --days 7
+PYTHONPATH=src python -m academic_engine report > review.md
+```
+
+It holds scores and feedback, never conversations or keys. When you try things with another
+`--date`, use a throwaway `--state` folder too, or they end up in the real report.
+
 ## Three ways to study
 
 | | Who teaches | Cost | Needs |
