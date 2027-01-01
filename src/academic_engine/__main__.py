@@ -6,6 +6,8 @@ __main__.py — Run the module from the terminal.
   python -m academic_engine study [T01]    study one item (default: first on today's list)
   python -m academic_engine graph          the course graph, as Mermaid text
   python -m academic_engine report         what happened in the last 14 days (--days N)
+  python -m academic_engine dayoff [DATE]  plan nothing on that day (no date: list them)
+  python -m academic_engine dayon DATE     take a day off back
 
   --tutor claude      Claude teaches you through the API (the default). If that
                       doesn't work, it switches to the chat version by itself.
@@ -34,7 +36,7 @@ try:
 except ImportError:
     pass
 
-from academic_engine import engine, trial_log
+from academic_engine import days_off, engine, trial_log
 from academic_engine.adapters import dispatcher
 from academic_engine.blocks import chat_tutor, claude_tutor, study_loop, swarm_view
 from academic_engine.data import stats120b
@@ -77,8 +79,8 @@ class TerminalStudent:
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="academic_engine", description="Plan and study Stats 120B.")
-    parser.add_argument("command", choices=["today", "week", "study", "graph", "report"])
-    parser.add_argument("topic", nargs="?", help="for study: a topic such as T01 or ps-01")
+    parser.add_argument("command", choices=["today", "week", "study", "graph", "report", "dayoff", "dayon"])
+    parser.add_argument("topic", nargs="?", help="for study: a topic such as T01 or ps-01; for dayoff and dayon: a date")
     parser.add_argument("--tutor", choices=list(TUTORS), default="claude")
     parser.add_argument("--method", default="", help="exam-prep-coach (default), ask-first, or a file")
     parser.add_argument("--storage", choices=["files", "supabase"], default="files")
@@ -87,6 +89,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--days", type=int, default=14, help="for report: how many days to look back")
     args = parser.parse_args(arguments)
 
+    if args.command in ("dayoff", "dayon"):                 # settings, not use: kept out of the log
+        return _change_days_off(args.command, args.topic, args.state)
     log = trial_log.TrialLog(args.state, args.date)
     try:
         if args.command == "report":                        # reading the log is not using the system
@@ -122,11 +126,28 @@ def _run(args: argparse.Namespace, log: trial_log.TrialLog) -> int:
     return 0
 
 
+def _change_days_off(command: str, day: str | None, state_dir: str) -> int:
+    try:
+        if command == "dayon" and not day:
+            raise ValueError("Which day? For example: dayon 2027-01-05")
+        change = days_off.add if command == "dayoff" else days_off.remove
+        days = change(state_dir, day) if day else days_off.load(state_dir)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print("Days off: " + (", ".join(f"{date.fromisoformat(d):%a} {d}" for d in days) or "none"))
+    return 0
+
+
 def _stats120b(today: str, state_dir: str) -> EngineInput:
     content = dispatcher.dispatch("stats", stats120b.STATS120B_CONTENT)
     return EngineInput(
         content_package=ContentPackage(content.course_id, {}, content.items),
-        available_days=[],
+        available_days=days_off.free_days(
+            days_off.load(state_dir),
+            first=stats120b.STATS120B_START,
+            last=max(exam.date for exam in stats120b.STATS120B_EXAMS),
+        ),
         state_dir=state_dir,
         exams=stats120b.STATS120B_EXAMS,
         start_date=stats120b.STATS120B_START,

@@ -53,7 +53,9 @@ already finished changes.
 
 ## After the trial: planning
 
-- [ ] **Days off.** The planner can work around them, but the terminal has no way to enter them yet.
+- [ ] **See your calendar.** The planner should read what you already have planned, instead of you
+      entering days off by hand (`dayoff 2027-01-05`). To decide first: which calendar, and whether a
+      busy afternoon takes the whole day off or only makes it lighter. Today a day is either free or off.
 - [ ] **Time per item.** Every item says 30 minutes, and nothing uses it.
 
 ## After the trial: Stats 120B content

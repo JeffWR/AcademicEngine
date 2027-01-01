@@ -25,6 +25,12 @@ PYTHONPATH=src python -m academic_engine today --date 2027-01-20 --state /tmp/tr
 
 Progress and recordings are saved in `state/`, which git ignores.
 
+When you can't study on a day, take it off and the plan moves around it:
+
+```
+PYTHONPATH=src python -m academic_engine dayoff 2027-01-05    # dayon takes it back, dayoff alone lists them
+```
+
 ## Review how it went
 
 Every command, plan, study session, tutor switch and error is noted in

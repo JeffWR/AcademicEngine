@@ -18,6 +18,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from academic_engine import days_off
 from academic_engine.types import EngineOutput, StudyLoopInput, StudyLoopOutput, TutorUnavailable
 
 FILE = "trial_log.jsonl"
@@ -143,7 +144,7 @@ def report(state_dir: str, until: str, days: int = 14) -> str:
     )
     return "\n\n".join([
         f"# Trial report, {first} to {until}",
-        _days(window, until, events),
+        _days(window, until, events, days_off.load(state_dir)),
         _day_table(window, plans, sessions),
         _sessions(sessions),
         _weak_spots(sessions),
@@ -190,11 +191,13 @@ _NEEDED = {
 }
 
 
-def _days(window: list[str], until: str, events: list[dict]) -> str:
+def _days(window: list[str], until: str, events: list[dict], off: list[str]) -> str:
     used = {e["day"] for e in events}
-    missed = [d for d in window if d not in used and d != until]      # the last day may not be over
+    missed = [d for d in window if d not in [*used, *off] and d != until]   # the last day may not be over
+    off = [d for d in off if d in window]
     text = f"Used on {len(used)} of {len(window)} days."
-    return text + (f" Missed: {', '.join(missed)}." if missed else " No day missed.")
+    text += f" Missed: {', '.join(missed)}." if missed else " No day missed."
+    return text + (f" Days off: {', '.join(off)}." if off else "")
 
 
 def _day_table(window: list[str], plans: list[dict], sessions: list[dict]) -> str:
