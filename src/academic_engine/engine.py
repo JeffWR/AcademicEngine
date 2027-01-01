@@ -82,6 +82,9 @@ def run(engine_input: types.EngineInput, push: Push = shield_proxy.push) -> type
         mastery_summary=mastery_summary,
         pace_status=planner_output.pace.flag,
         warnings=planner_output.warnings,
+        this_week=planner_output.this_week,
+        pace=planner_output.pace,
+        stress_test=planner_output.stress_test,
     )
 
     engine_output = output_port.run(

@@ -216,6 +216,9 @@ class ProgressReport:
     mastery_summary: dict[str, float]   # topic_id -> mastery_score
     pace_status: str                    # same values as PaceStatus.flag
     warnings: list[str]
+    this_week: list[StudyItem] = field(default_factory=list)
+    pace: Optional[PaceStatus] = None                   # the numbers behind pace_status
+    stress_test: Optional[StressTestResult] = None
 
 
 @dataclass
@@ -226,7 +229,7 @@ class OutputPortInput:
 
 @dataclass
 class EngineOutput:
-    """The one object that leaves this module. Project Hub reads this."""
+    """The one object that leaves this module."""
     pushed_items: list[StudyItem]
     rejected_items: list[RejectedItem]
     progress_report: ProgressReport

@@ -292,6 +292,12 @@ def test_unknown_last_topic_is_an_error():
         plan("2027-01-04", exams=[Exam("Midterm", "2027-02-03", last_topic_id="T99")])
 
 
+def test_extra_material_is_reported_not_silently_dropped():
+    extra = CourseRow("stats120b-video-01", "stats120b", "Extra video", "video")
+    assert any("stats120b-video-01" in w for w in plan("2027-01-04", rows=[*ROWS, extra]).warnings)
+    assert not any("extra material" in w for w in plan("2027-01-04").warnings)
+
+
 def test_real_content_runs_through_the_whole_engine():
     content = stats.run(STATS120B_CONTENT)
     out = engine.run(EngineInput(
@@ -302,3 +308,6 @@ def test_real_content_runs_through_the_whole_engine():
     assert [i.topic_id for i in out.pushed_items] == ["stats120b-T01"]
     assert out.progress_report.pace_status == "on_track"
     assert out.progress_report.date == "2027-01-04"
+    assert out.progress_report.this_week[0].topic_id == "stats120b-T01"
+    assert out.progress_report.pace.topics_remaining == 19
+    assert out.progress_report.stress_test.both_ok

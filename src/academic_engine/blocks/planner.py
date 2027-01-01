@@ -87,6 +87,9 @@ def run(planner_input: PlannerInput) -> PlannerOutput:
     stress_test = _stress_test(topics, unfinished, upcoming, begin, is_free)
     flag = _pace_flag(topics, unfinished, original, current, today)
     warnings = _warnings(topics, unfinished, practice, current, upcoming)
+    no_rule = [r.topic_id for r in planner_input.course_rows if r not in topics and r not in practice]
+    if no_rule:
+        warnings.append(f"Not planned, because they are only extra material: {', '.join(no_rule)}.")
     if shortfalls:
         flag = "lock_in"
         warnings.append(

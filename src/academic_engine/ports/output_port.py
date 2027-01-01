@@ -1,13 +1,11 @@
 """
 output_port.py — The single door out of this module.
 
-IN:  OutputPortInput  (today_items, progress_report)
+IN:  OutputPortInput  (today_items, progress_report) + ShieldResult
 OUT: EngineOutput     (pushed_items, rejected_items, progress_report)
 
-This port calls ShieldProxy, splits its result into accepted/rejected,
-and returns the EngineOutput that Project Hub will read.
-Rejected items are NOT returned here — engine.py loops them back
-to the Planner before this port is called again.
+It only delivers and reports; it decides nothing. By the time it is called,
+engine.py has already pushed today's items and replanned around rejections.
 """
 
 from academic_engine.types import (
@@ -18,9 +16,8 @@ from academic_engine.types import (
 
 
 def run(port_input: OutputPortInput, shield_result: ShieldResult) -> EngineOutput:
-    # STUB: real version packages and serialises for Project Hub.
     return EngineOutput(
-        pushed_items=shield_result.accepted,
+        pushed_items=port_input.today_items,
         rejected_items=shield_result.rejected,
         progress_report=port_input.progress_report,
     )
