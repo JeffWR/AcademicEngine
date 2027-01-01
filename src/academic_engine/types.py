@@ -277,7 +277,7 @@ class SwarmNode:
 class SwarmEdge:
     from_topic_id: str
     to_topic_id: str
-    relationship: str  # e.g. "prerequisite", "review"
+    relationship: str  # "next" | "practices"
 
 
 @dataclass
