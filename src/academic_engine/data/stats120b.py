@@ -7,13 +7,16 @@ Source: STATS120B_BRAIN.md topic map + UCSB PSTAT 120B downloaded materials.
 Structure:
   slides[0..18]  → 19 TopicItems, one per topic T01-T19  (content_type="lecture")
   problem_sets   →  5 TopicItems, UCSB HW files           (content_type="hw")
-  exams          →  3 TopicItems, UCSB MT + Final          (content_type="test")
+  exams          →  4 TopicItems, UCSB MTs + Final         (content_type="test")
   ─────────────────────────────────────────────────────
-  Total          → 27 TopicItems → 27 CourseRows
+  Total          → 28 TopicItems → 28 CourseRows
+
+Links and "topics" tags were checked against the text inside each PDF.
+T17, T18 and T19 have no UCSB deck.
 
 kind vocabulary used here:
-  "reading"     — T01, T02: recall / read slides
-  "calculation" — T03, T05-T06, T08-T09, T13-T19: plug-and-solve
+  "reading"     — T01: recall / read slides
+  "calculation" — T02-T03, T05-T06, T08-T09, T13-T19: plug-and-solve
   "derivation"  — T04, T10, T12: step-by-step formula construction
   "proof"       — T07, T11: formal argument required
 """
@@ -41,18 +44,26 @@ _HW     = _BASE / "exams_practice" / "ucsb_pstat120b" / "homework"
 _EXAMS  = _BASE / "exams_practice" / "ucsb_pstat120b"
 
 
+def _topics(*numbers: int) -> list[str]:
+    return [f"stats120b-T{n:02d}" for n in numbers]
+
+
 STATS120B_CONTENT = StatsRawContent(
     course_id="stats120b",
 
     # ── 19 topics, one per slide entry ──────────────────────────────────────
     slides=[
 
-        # T01 ─ 120A toolkit: no UCSB slide (prereq), review from memory
+        # T01 ─ 120A toolkit: Gamma section of deck 1, MGF section of deck 2a
         {
             "topic_id":   "stats120b-T01",
             "week":       1,
             "title":      "120A toolkit: distributions, MGFs, expectation rules",
-            "file_path":  None,
+            "file_path":  str(_SLIDES / "1_Conditional_Expectation_Distributions.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "2a_Univariate_Transformations.pdf"),
+                str(_EXAMS / "worksheets" / "Worksheet1_solutions.pdf"),
+            ],
             "kind":       "reading",
             "exam_weight": 3,
             "key": (
@@ -69,6 +80,10 @@ STATS120B_CONTENT = StatsRawContent(
             "week":       1,
             "title":      "Joint, conditional, total expectation and variance",
             "file_path":  str(_SLIDES / "1_Conditional_Expectation_Distributions.pdf"),
+            "extra_refs": [
+                str(_EXAMS / "worksheets" / "Worksheet1_solutions.pdf"),
+                str(_EXAMS / "Quiz1_solutions.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 2,
             "key": (
@@ -78,13 +93,17 @@ STATS120B_CONTENT = StatsRawContent(
             "videos": [],
         },
 
-        # T03 ─ Transformations: two UCSB slide files
+        # T03 ─ Transformations
         {
             "topic_id":   "stats120b-T03",
             "week":       1,
             "title":      "Transformations of random variables",
             "file_path":  str(_SLIDES / "2a_Univariate_Transformations.pdf"),
-            "extra_refs": [str(_SLIDES / "2b_Multivariate_Transformations.pdf")],
+            "extra_refs": [
+                str(_SLIDES / "2b_Multivariate_Transformations.pdf"),
+                str(_EXAMS / "worksheets" / "Worksheet3_solutions.pdf"),
+                str(_EXAMS / "Quiz2_solutions.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 2,
             "key": (
@@ -94,12 +113,16 @@ STATS120B_CONTENT = StatsRawContent(
             "videos": [],
         },
 
-        # T04 ─ Sampling distributions: χ², t, F; no UCSB slide
+        # T04 ─ Sampling distributions: normal transformations in 2b, then part 1
         {
             "topic_id":   "stats120b-T04",
             "week":       2,
             "title":      "Statistics and sampling distributions",
-            "file_path":  None,
+            "file_path":  str(_SLIDES / "2b_Multivariate_Transformations.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "3_Estimation_part1.pdf"),
+                str(_EXAMS / "Quiz2_solutions.pdf"),
+            ],
             "kind":       "derivation",
             "exam_weight": 3,
             "key": (
@@ -113,12 +136,12 @@ STATS120B_CONTENT = StatsRawContent(
             ],
         },
 
-        # T05 ─ LLN, CLT, Chebyshev, delta method
+        # T05 ─ LLN, CLT, Chebyshev, delta method: LLN and CLT are in part 3
         {
             "topic_id":   "stats120b-T05",
             "week":       2,
             "title":      "Limit theorems: LLN, CLT, convergence",
-            "file_path":  None,
+            "file_path":  str(_SLIDES / "3_Estimation_part3.pdf"),
             "kind":       "calculation",
             "exam_weight": 3,
             "key": (
@@ -142,6 +165,10 @@ STATS120B_CONTENT = StatsRawContent(
             "week":       3,
             "title":      "Point estimation: bias, variance, MSE",
             "file_path":  str(_SLIDES / "3_Estimation_part1.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "3_Estimation_part2.pdf"),
+                str(_EXAMS / "worksheets" / "Worksheet4_solutions.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 3,
             "key": (
@@ -162,6 +189,9 @@ STATS120B_CONTENT = StatsRawContent(
             "week":       3,
             "title":      "Consistency",
             "file_path":  str(_SLIDES / "3_Estimation_part2.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "3_Estimation_part3.pdf"),
+            ],
             "kind":       "proof",
             "exam_weight": 2,
             "key": (
@@ -171,12 +201,17 @@ STATS120B_CONTENT = StatsRawContent(
             "videos": [],
         },
 
-        # T08 ─ Method of moments (shares UCSB part2 slide with T07)
+        # T08 ─ Method of moments
         {
             "topic_id":   "stats120b-T08",
             "week":       3,
             "title":      "Method of moments",
-            "file_path":  str(_SLIDES / "3_Estimation_part2.pdf"),
+            "file_path":  str(_SLIDES / "3_Estimation_part3.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "3_Estimation_part4.pdf"),
+                str(_EXAMS / "worksheets" / "Worksheet5_solutions.pdf"),
+                str(_EXAMS / "Quiz3_solutions.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 3,
             "key": (
@@ -196,7 +231,12 @@ STATS120B_CONTENT = StatsRawContent(
             "topic_id":   "stats120b-T09",
             "week":       4,
             "title":      "Maximum likelihood estimation",
-            "file_path":  str(_SLIDES / "3_Estimation_part3.pdf"),
+            "file_path":  str(_SLIDES / "3_Estimation_part4.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "3_Estimation_part5.pdf"),
+                str(_EXAMS / "worksheets" / "Worksheet6_solutions.pdf"),
+                str(_EXAMS / "Quiz3_solutions.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 3,
             "key": (
@@ -211,13 +251,15 @@ STATS120B_CONTENT = StatsRawContent(
             ],
         },
 
-        # T10 ─ Fisher information, CRLB, asymptotic MLE: two UCSB slides
+        # T10 ─ CRLB is in the sufficiency deck, asymptotic MLE in intervals part 2
         {
             "topic_id":   "stats120b-T10",
             "week":       4,
             "title":      "Fisher information, Cramér-Rao bound, asymptotic MLE",
-            "file_path":  str(_SLIDES / "3_Estimation_part4.pdf"),
-            "extra_refs": [str(_SLIDES / "3_Estimation_part5.pdf")],
+            "file_path":  str(_SLIDES / "4_Sufficiency_MVUE.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "5_Confidence_Intervals_part2.pdf"),
+            ],
             "kind":       "derivation",
             "exam_weight": 2,
             "key": (
@@ -239,6 +281,9 @@ STATS120B_CONTENT = StatsRawContent(
             "week":       4,
             "title":      "Sufficiency and MVUE",
             "file_path":  str(_SLIDES / "4_Sufficiency_MVUE.pdf"),
+            "extra_refs": [
+                str(_EXAMS / "worksheets" / "Worksheet6_solutions.pdf"),
+            ],
             "kind":       "proof",
             "exam_weight": 2,
             "key": (
@@ -258,6 +303,10 @@ STATS120B_CONTENT = StatsRawContent(
             "week":       5,
             "title":      "Confidence intervals: pivots and interpretation",
             "file_path":  str(_SLIDES / "5_Confidence_Intervals_part1.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "5_Confidence_Intervals_part2.pdf"),
+                str(_EXAMS / "worksheets" / "Worksheet7_solutions.pdf"),
+            ],
             "kind":       "derivation",
             "exam_weight": 3,
             "key": (
@@ -278,7 +327,10 @@ STATS120B_CONTENT = StatsRawContent(
             "topic_id":   "stats120b-T13",
             "week":       5,
             "title":      "Standard confidence intervals",
-            "file_path":  str(_SLIDES / "5_Confidence_Intervals_part2.pdf"),
+            "file_path":  str(_SLIDES / "5_Confidence_Intervals_part1.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "5_Confidence_Intervals_part2.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 3,
             "key": (
@@ -296,6 +348,10 @@ STATS120B_CONTENT = StatsRawContent(
             "week":       6,
             "title":      "Hypothesis testing framework",
             "file_path":  str(_SLIDES / "6_Hypothesis_Testing_part1.pdf"),
+            "extra_refs": [
+                str(_SLIDES / "6_Hypothesis_Testing_part2.pdf"),
+                str(_EXAMS / "worksheets" / "Worksheet8.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 3,
             "key": (
@@ -319,7 +375,10 @@ STATS120B_CONTENT = StatsRawContent(
             "topic_id":   "stats120b-T15",
             "week":       7,
             "title":      "Standard hypothesis tests",
-            "file_path":  str(_SLIDES / "6_Hypothesis_Testing_part2.pdf"),
+            "file_path":  str(_SLIDES / "6_Hypothesis_Testing_part1.pdf"),
+            "extra_refs": [
+                str(_EXAMS / "worksheets" / "Worksheet8.pdf"),
+            ],
             "kind":       "calculation",
             "exam_weight": 3,
             "key": (
@@ -336,7 +395,7 @@ STATS120B_CONTENT = StatsRawContent(
             "topic_id":   "stats120b-T16",
             "week":       7,
             "title":      "Power and sample size",
-            "file_path":  None,
+            "file_path":  str(_SLIDES / "6_Hypothesis_Testing_part2.pdf"),
             "kind":       "calculation",
             "exam_weight": 2,
             "key": (
@@ -419,48 +478,38 @@ STATS120B_CONTENT = StatsRawContent(
     problem_sets=[
         {
             "number": 1,
-            "topics": ["T01", "T02", "T03"],
+            "topics": _topics(1, 2),
             "file_path":     str(_HW / "HW1.pdf"),
             "solution_path": str(_HW / "HW1_solutions.pdf"),
         },
-        {
-            "number": 2,
-            "topics": ["T04", "T05", "T06"],
-            "file_path": str(_HW / "HW2.pdf"),
-        },
-        {
-            "number": 3,
-            "topics": ["T07", "T08", "T09"],
-            "file_path": str(_HW / "HW3.pdf"),
-        },
-        {
-            "number": 4,
-            "topics": ["T10", "T11", "T12"],
-            "file_path": str(_HW / "HW4.pdf"),
-        },
-        {
-            "number": 6,
-            "topics": ["T14", "T15", "T16", "T17"],
-            "file_path": str(_HW / "HW6.pdf"),
-        },
+        {"number": 2, "topics": _topics(3, 4),          "file_path": str(_HW / "HW2.pdf")},
+        {"number": 3, "topics": _topics(3, 4),          "file_path": str(_HW / "HW3.pdf")},
+        {"number": 4, "topics": _topics(5, 6, 7, 8),    "file_path": str(_HW / "HW4.pdf")},
+        {"number": 6, "topics": _topics(9, 10, 13, 14), "file_path": str(_HW / "HW6.pdf")},
     ],
 
     # ── UCSB practice exams (public, downloaded) ─────────────────────────────
     exams=[
         {
             "name":   "UCSB MT1 Practice Problems",
-            "topics": ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09"],
-            "file_path": str(_EXAMS / "MT1_practice_problems.pdf"),
+            "topics": _topics(1, 2, 3),
+            "file_path":     str(_EXAMS / "MT1_practice_problems.pdf"),
+            "solution_path": str(_EXAMS / "MT1_practice_solutions.pdf"),
+        },
+        {
+            "name":   "UCSB MT2 Practice Problems",
+            "topics": _topics(3, 4, 5, 6, 7, 8),
+            "file_path": str(_EXAMS / "MT2_practice_problems.pdf"),
         },
         {
             "name":   "UCSB MT2",
-            "topics": ["T06", "T07", "T08", "T09", "T10", "T11", "T12", "T13"],
-            "file_path": str(_EXAMS / "MT2_blank.pdf"),
+            "topics": _topics(3, 4, 5, 6, 7),
+            "file_path":     str(_EXAMS / "MT2_blank.pdf"),
+            "solution_path": str(_EXAMS / "MT2_solutions.pdf"),
         },
         {
             "name":   "UCSB Final Exam",
-            "topics": ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09",
-                       "T10", "T11", "T12", "T13", "T14", "T15"],
+            "topics": _topics(2, 3, 4, 7, 8, 9, 10, 11, 12, 14, 15),
             "file_path": str(_EXAMS / "Final_exam_blank.pdf"),
         },
     ],

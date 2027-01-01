@@ -5,10 +5,13 @@ the adapter and into the course content store correctly.
 All assertions check shape and content, not scheduling logic.
 """
 
+from pathlib import Path
+
 import pytest
 from academic_engine.adapters.stats import run as stats_run
 from academic_engine.stores import course_content
 from academic_engine.types import NormalizedContent, CourseRow
+from academic_engine.data import stats120b
 from academic_engine.data.stats120b import STATS120B_CONTENT
 
 
@@ -28,9 +31,9 @@ def test_normalized_content_has_right_course_id(normalized):
     assert normalized.course_id == "stats120b"
 
 
-def test_total_item_count_is_27(normalized):
-    # 19 topic slides + 5 HW problem sets + 3 exams = 27
-    assert len(normalized.items) == 27
+def test_total_item_count_is_28(normalized):
+    # 19 topic slides + 5 HW problem sets + 4 exams = 28
+    assert len(normalized.items) == 28
 
 
 def test_all_19_topic_ids_present(normalized):
@@ -50,7 +53,7 @@ def test_hw_items_count(normalized):
 
 def test_exam_items_count(normalized):
     exam_items = [i for i in normalized.items if i.content_type == "test"]
-    assert len(exam_items) == 3  # MT1 practice, MT2, Final
+    assert len(exam_items) == 4  # MT1 practice, MT2 practice, MT2, Final
 
 
 # ── Kind correctness for key topics ──────────────────────────────────────────
@@ -93,24 +96,32 @@ def test_T03_has_both_transformation_slides(normalized):
     assert "2b_Multivariate" in paths
 
 
-def test_T10_has_both_estimation_slides(normalized):
-    item = _find(normalized, "stats120b-T10")
-    paths = " ".join(item.resource_refs)
-    assert "part4" in paths
-    assert "part5" in paths
-
-
-def test_T01_has_no_refs(normalized):
-    # T01 is a prereq review; no file, no videos
-    item = _find(normalized, "stats120b-T01")
-    assert item.resource_refs == []
+@pytest.mark.parametrize("topic, deck", [
+    ("T04", "2b_Multivariate"), ("T05", "3_Estimation_part3"),
+    ("T08", "3_Estimation_part3"), ("T09", "3_Estimation_part5"),
+    ("T10", "4_Sufficiency"), ("T12", "5_Confidence_Intervals_part2"),
+    ("T16", "6_Hypothesis_Testing_part2"),
+])
+def test_topic_links_to_the_deck_that_teaches_it(normalized, topic, deck):
+    assert any(deck in r for r in _find(normalized, f"stats120b-{topic}").resource_refs)
 
 
 def test_T05_video_urls_in_refs(normalized):
-    # T05 has no slide file but has 3 embedded video URLs
-    item = _find(normalized, "stats120b-T05")
-    assert len(item.resource_refs) == 3
-    assert all(r.startswith("https://") for r in item.resource_refs)
+    refs = _find(normalized, "stats120b-T05").resource_refs
+    assert sum(r.startswith("https://") for r in refs) == 3
+
+
+def test_practice_tags_are_real_topics(normalized):
+    topic_ids = {i.topic_id for i in normalized.items if i.content_type == "lecture"}
+    for item in normalized.items:
+        if item.content_type != "lecture":
+            assert item.details["topics"] and set(item.details["topics"]) <= topic_ids
+
+
+@pytest.mark.skipif(not stats120b._BASE.exists(), reason="course folder is not on this machine")
+def test_every_linked_file_exists(normalized):
+    files = {r for i in normalized.items for r in i.resource_refs if not r.startswith("https://")}
+    assert [f for f in sorted(files) if not Path(f).exists()] == []
 
 
 def test_hw1_has_solution_in_refs(normalized):
@@ -123,8 +134,8 @@ def test_hw1_has_solution_in_refs(normalized):
 
 # ── Course content store ──────────────────────────────────────────────────────
 
-def test_store_produces_27_rows(course_rows):
-    assert len(course_rows) == 27
+def test_store_produces_28_rows(course_rows):
+    assert len(course_rows) == 28
 
 
 def test_store_rows_are_course_rows(course_rows):

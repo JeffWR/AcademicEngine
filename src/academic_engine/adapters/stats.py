@@ -18,7 +18,8 @@ StatsRawContent shape (locked):
                       videos?}]       ← [{title, url}] embedded per-topic
   problem_sets: list[{number, topics, file_path,
                       solution_path?}]  ← solution PDF added to resource_refs
-  exams:        list[{name, topics, file_path}]
+  exams:        list[{name, topics, file_path,
+                      solution_path?}]
   videos:       list[{title, url, week}]  ← course-level standalone videos
 """
 
@@ -82,6 +83,9 @@ def run(raw: StatsRawContent) -> NormalizedContent:
         ))
 
     for i, ex in enumerate(raw.exams):
+        refs = [ex["file_path"]] if ex.get("file_path") else []
+        if ex.get("solution_path"):
+            refs.append(ex["solution_path"])
         items.append(TopicItem(
             topic_id=f"{cid}-exam-{i+1:02d}",
             course_id=cid,
@@ -89,7 +93,7 @@ def run(raw: StatsRawContent) -> NormalizedContent:
             content_type="test",
             kind="calculation",
             details={"topics": ex.get("topics", [])},
-            resource_refs=[ex["file_path"]] if ex.get("file_path") else [],
+            resource_refs=refs,
         ))
 
     for i, v in enumerate(raw.videos):
