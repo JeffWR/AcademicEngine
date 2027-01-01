@@ -35,7 +35,14 @@ already finished changes.
 ## After the trial: parts that are still stand-ins
 
 - [ ] **Shield:** connect the real one. The stand-in accepts everything.
-- [ ] **Digital brain:** only a port, so every topic counts as new.
+- [ ] **Digital brain:** only a port, so every topic counts as new. Your idea, from a summary of your call:
+      - It holds everything you already know. When course content is stored, it is compared with that.
+      - A match is marked "probably knows this already", and the planner treats the topic as a review
+        instead of new learning.
+      - To change: today the planner skips a known topic completely, with no review at all.
+      - Suggestion, not decided: a match only sets a starting guess, and the first session is a quick
+        quiz. Do well and it stays a review; otherwise it becomes new learning again. That way a wrong
+        match can't make you skip something you need.
 - [ ] **Supabase:** ready but not connected. Decide whether to copy over the progress saved in files,
       which doesn't happen by itself.
 
