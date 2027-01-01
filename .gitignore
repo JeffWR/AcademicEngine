@@ -7,3 +7,6 @@ dist/
 build/
 .venv/
 venv/
+
+# your saved progress and recordings
+state/

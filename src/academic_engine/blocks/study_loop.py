@@ -52,7 +52,7 @@ def run(loop_input: StudyLoopInput) -> StudyLoopOutput:
         reviewed_on=today,
     )
 
-    updated = progress_store.apply(loop_input.progress, [update])
+    updated = progress_store.apply(loop_input.progress, update)
 
     return StudyLoopOutput(
         updated_progress=[r for r in updated if r.topic_id == item.topic_id],

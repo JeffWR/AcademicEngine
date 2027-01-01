@@ -78,10 +78,13 @@ class ProgressRow:
     """
     topic_id: str
     course_id: str
-    mastery_score: float   # 0.0 – 1.0
-    last_score: float      # most recent test score, 0.0 – 1.0
-    last_reviewed: str     # ISO date string, e.g. "2026-12-31"
-    needs_review: bool = False
+    mastery_score: float = 0.0   # 0.0 – 1.0, after retests
+    last_score: float = 0.0      # first-try score of the latest session, 0.0 – 1.0
+    last_reviewed: str = ""      # ISO date; "" = never studied
+    next_review: str = ""        # ISO date the next review is due; "" = never studied
+    repetitions: int = 0         # passes in a row
+    interval_days: int = 0       # days between the last session and the next review
+    ease: float = 2.5            # how fast the interval grows
 
 
 @dataclass
@@ -242,6 +245,7 @@ class EngineInput:
     """The single object that enters this module."""
     content_package: ContentPackage
     available_days: list[str]       # ISO dates
+    state_dir: str = ""             # where progress and recordings are saved; "" = nowhere
     exams: list[Exam] = field(default_factory=list)
     start_date: str = ""            # ISO date the plan began; "" = today
     today: str = ""                 # ISO date; "" = the real date

@@ -1,25 +1,25 @@
 """
-recording.py — Append-only store for session transcripts and scores.
+recording.py — Keeps every study session, for improving the system later.
 
-IN:  RecordingEntry
-OUT: None  (write-only from the engine's perspective)
+IN:  RecordingEntry, state_dir
+OUT: None
 
-Real version will persist to disk / database.
-Stub prints a confirmation line so you can see it was called.
+One file per session: <state_dir>/<course_id>/recordings/<time>_<topic>_<id>.json
+Files are only ever added, never changed. state_dir "" means "don't save".
 """
+
+import json
+from dataclasses import asdict
+from pathlib import Path
 
 from academic_engine.types import RecordingEntry
 
 
-_in_memory: list[RecordingEntry] = []   # stub backing store
-
-
-def save(entry: RecordingEntry) -> None:
-    # STUB: holds entries in a list so tests can inspect them.
-    _in_memory.append(entry)
-    print(f"[RecordingStore] saved session {entry.session_id} for {entry.topic_id}")
-
-
-def all_entries() -> list[RecordingEntry]:
-    """Test / swarm helper — not called by the normal engine path."""
-    return list(_in_memory)
+def save(entry: RecordingEntry, course_id: str, state_dir: str) -> None:
+    if not state_dir:
+        return
+    folder = Path(state_dir) / course_id / "recordings"
+    folder.mkdir(parents=True, exist_ok=True)
+    time = entry.timestamp[:19].replace(":", "-")
+    path = folder / f"{time}_{entry.topic_id}_{entry.session_id[:8]}.json"
+    path.write_text(json.dumps(asdict(entry), indent=2, ensure_ascii=False), encoding="utf-8")

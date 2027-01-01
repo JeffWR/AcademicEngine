@@ -49,7 +49,7 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
         row.already_known = known_map.get(row.topic_id, False)
 
     # ── 4. ProgressStore — seed ───────────────────────────────────────────────
-    progress_rows = progress_store.load(course_rows)
+    progress_rows = progress_store.load(course_rows, validated_input.state_dir)
 
     # ── 5. Planner — first pass (no rejections yet) ───────────────────────────
     shield_rejections: list[types.RejectedItem] = []
@@ -81,7 +81,8 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
             updated_map.get(r.topic_id, r) for r in progress_rows
         ]
         # save the session recording
-        recording.save(loop_result.recording)
+        recording.save(loop_result.recording, course_rows[0].course_id, validated_input.state_dir)
+    progress_store.save(progress_rows, validated_input.state_dir)
 
     # ── 7. ShieldProxy — push today's items ───────────────────────────────────
     shield_result = shield_proxy.push(planner_output.today)
