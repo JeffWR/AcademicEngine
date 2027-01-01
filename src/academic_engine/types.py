@@ -150,7 +150,7 @@ class PlannerInput:
     exams: list[Exam]
     start_date: str                 # ISO date the plan began; "behind" is measured from here
     today: str                      # ISO date; passed in so the same input gives the same plan
-    available_days: list[str] = field(default_factory=list)  # not used by the Planner yet
+    available_days: list[str] = field(default_factory=list)  # ISO dates; empty = every day
     shield_rejections: list[RejectedItem] = field(default_factory=list)
 
 
@@ -251,7 +251,7 @@ class ContentPackage:
 class EngineInput:
     """The single object that enters this module."""
     content_package: ContentPackage
-    available_days: list[str]       # ISO dates
+    available_days: list[str]       # ISO dates you can study; empty = every day
     state_dir: str = ""             # where progress and recordings are saved; "" = nowhere
     exams: list[Exam] = field(default_factory=list)
     start_date: str = ""            # ISO date the plan began; "" = today
