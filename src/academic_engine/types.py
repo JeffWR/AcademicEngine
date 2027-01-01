@@ -1,0 +1,256 @@
+"""
+types.py — Every data shape used by every block.
+
+Rule: if a block's input or output type changes, it changes here first.
+      The block file itself only imports from this file.
+
+kind vocabulary (used in TopicItem, CourseRow, StudyItem):
+  "calculation"       — numeric / algebraic work (stats, econ, physics)
+  "code_problem"      — write or trace code (CS)
+  "proof"             — formal logical proof (CS theory, math)
+  "derivation"        — step-by-step derivation (econ theory, physics)
+  "essay"             — written argument or analysis
+  "reading"           — consume lecture slides, textbook, video
+  "multiple_choice"   — recall-style quiz
+  "general"           — fallback when kind is not yet known
+"""
+
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Optional
+
+
+# ─── Adapter output types (shared contract between adapters and the engine) ───
+
+@dataclass
+class TopicItem:
+    """
+    The unified shape every adapter must produce.
+    ContentPackage.items is a list of these.
+    """
+    topic_id: str
+    course_id: str
+    subtopic: str
+    content_type: str    # "lecture" | "hw" | "test" | "video" | "textbook" | "problem_set" | "reading" | "project"
+    kind: str            # see vocabulary at top of file
+    details: dict        # loose bag for anything truly subject-specific
+    resource_refs: list[str] = field(default_factory=list)
+
+
+@dataclass
+class NormalizedContent:
+    """What every adapter returns. ContentPackage is built from this."""
+    course_id: str
+    items: list[TopicItem]
+
+
+# ─── Primitive shared types ───────────────────────────────────────────────────
+
+@dataclass
+class KnownTopic:
+    """Digital brain's verdict on one topic."""
+    topic_id: str
+    already_known: bool
+
+
+@dataclass
+class CourseRow:
+    """
+    One row in the Course Content table.
+    Built once before the quarter; rarely changes.
+    Mirrors TopicItem plus already_known (stamped later by DigitalBrainPort).
+    """
+    topic_id: str
+    course_id: str
+    subtopic: str
+    content_type: str
+    kind: str = "general"
+    details: dict = field(default_factory=dict)
+    resource_refs: list[str] = field(default_factory=list)
+    already_known: bool = False
+
+
+@dataclass
+class ProgressRow:
+    """
+    One row in the Progress table.
+    Updated daily after each StudyLoop session.
+    """
+    topic_id: str
+    course_id: str
+    mastery_score: float   # 0.0 – 1.0
+    last_score: float      # most recent test score, 0.0 – 1.0
+    last_reviewed: str     # ISO date string, e.g. "2026-12-31"
+    needs_review: bool = False
+
+
+@dataclass
+class StudyItem:
+    """One item the Planner emits and the StudyLoop consumes."""
+    topic_id: str
+    content_type: str
+    kind: str = "general"
+    details: dict = field(default_factory=dict)
+    resource_refs: list[str] = field(default_factory=list)
+    duration_minutes: int = 30
+
+
+@dataclass
+class RejectedItem:
+    """An item Shield refused, plus the reason it gave back."""
+    item: StudyItem
+    reason: str
+
+
+# ─── Planner types ────────────────────────────────────────────────────────────
+
+@dataclass
+class PaceStatus:
+    on_track: bool
+    days_remaining: int
+    topics_remaining: int
+    projected_finish_date: str  # ISO date
+
+
+@dataclass
+class StressTestResult:
+    """
+    Planner runs three bad-week scenarios and flags whether finishing
+    on time is still possible after each one.
+    """
+    sick_one_week_ok: bool
+    unmotivated_one_week_ok: bool
+    both_ok: bool
+    warning_message: Optional[str] = None  # set when any scenario fails
+
+
+@dataclass
+class PlannerInput:
+    course_rows: list[CourseRow]
+    progress: list[ProgressRow]
+    available_days: list[str]       # ISO dates the user is free
+    shield_rejections: list[RejectedItem] = field(default_factory=list)
+
+
+@dataclass
+class PlannerOutput:
+    today: list[StudyItem]
+    this_week: list[StudyItem]
+    pace: PaceStatus
+    warnings: list[str]
+    stress_test: StressTestResult
+
+
+# ─── Study loop types ─────────────────────────────────────────────────────────
+
+@dataclass
+class RecordingEntry:
+    """Saved transcript + scores from one study session."""
+    session_id: str
+    timestamp: str          # ISO datetime
+    topic_id: str
+    transcript: str         # full conversation text
+    scores: list[float]     # one score per test attempt
+
+
+@dataclass
+class ProgressUpdate:
+    """What the StudyLoop writes back into ProgressStore."""
+    topic_id: str
+    course_id: str
+    new_mastery_score: float
+    new_last_score: float
+    reviewed_on: str        # ISO date
+
+
+@dataclass
+class StudyLoopInput:
+    item: StudyItem
+    course_rows: list[CourseRow]
+    progress: list[ProgressRow]
+
+
+@dataclass
+class StudyLoopOutput:
+    updated_progress: list[ProgressRow]  # rows that changed
+    recording: RecordingEntry
+    passed: bool             # True when mastery goal reached
+
+
+# ─── Shield / output types ────────────────────────────────────────────────────
+
+@dataclass
+class ShieldResult:
+    accepted: list[StudyItem]
+    rejected: list[RejectedItem]
+
+
+@dataclass
+class ProgressReport:
+    course_id: str
+    date: str
+    mastery_summary: dict[str, float]   # topic_id -> mastery_score
+    pace_status: str                    # "on_track" | "at_risk" | "behind"
+    warnings: list[str]
+
+
+@dataclass
+class OutputPortInput:
+    today_items: list[StudyItem]
+    progress_report: ProgressReport
+
+
+@dataclass
+class EngineOutput:
+    """The one object that leaves this module. Project Hub reads this."""
+    pushed_items: list[StudyItem]
+    rejected_items: list[RejectedItem]
+    progress_report: ProgressReport
+    swarm: Optional["SwarmSnapshot"] = None  # read-only snapshot, optional
+
+
+# ─── Top-level input port type ────────────────────────────────────────────────
+
+@dataclass
+class ContentPackage:
+    """
+    Everything gathered before the quarter starts.
+    materials and user uploads have already been run through an adapter;
+    this field holds the unified result.
+    """
+    course_id: str
+    professor_info: dict        # name, office hours, email, style notes
+    items: list[TopicItem]      # output of the adapter (replaces raw materials + uploads)
+
+
+@dataclass
+class EngineInput:
+    """The single object that enters this module."""
+    content_package: ContentPackage
+    available_days: list[str]       # ISO dates
+
+
+# ─── Swarm view types ────────────────────────────────────────────────────────
+
+@dataclass
+class SwarmNode:
+    topic_id: str
+    subtopic: str
+    mastery_score: float
+    content_type: str
+    kind: str
+    already_known: bool
+
+
+@dataclass
+class SwarmEdge:
+    from_topic_id: str
+    to_topic_id: str
+    relationship: str  # e.g. "prerequisite", "review"
+
+
+@dataclass
+class SwarmSnapshot:
+    nodes: list[SwarmNode]
+    edges: list[SwarmEdge]
+    mastery_map: dict[str, float]   # topic_id -> mastery_score
