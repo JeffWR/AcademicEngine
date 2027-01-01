@@ -77,13 +77,13 @@ def test_bad_mark_is_asked_again():
 
 
 def test_stopping_in_the_first_test_records_but_does_not_score():
-    out = session(Script("1", "q"))
+    out = session(Script("1", "quit"))
     assert out.update is None and not out.passed
     assert "First?" in out.recording.transcript
 
 
 def test_stopping_during_a_retest_keeps_the_score_so_far():
-    assert session(Script("1", "0", "q")).update.new_mastery_score == 0.5
+    assert session(Script("1", "0", "quit")).update.new_mastery_score == 0.5
 
 
 def test_topic_without_questions_is_tested_on_its_key_facts():

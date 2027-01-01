@@ -25,6 +25,72 @@ PYTHONPATH=src python -m academic_engine today --date 2027-01-20 --state /tmp/tr
 
 Progress and recordings are saved in `state/`, which git ignores.
 
+## Three ways to study
+
+| | Who teaches | Cost | Needs |
+|---|---|---|---|
+| `study` | Claude, here in the terminal | pay per use | an API key |
+| `study --tutor chat` | Claude, in a chat at claude.ai | no extra cost | a Claude account |
+| `study --tutor self` | you mark yourself | free | nothing |
+
+Claude gets the teaching method, the topic with its worked answers, and your progress,
+including last time's weak spots. It quizzes you and sends back a mark for each question
+and a note. The scores are worked out here and go into the progress table, where the
+planner picks them up.
+
+If the API doesn't work, even halfway through, `study` switches to the chat version: it
+puts a prompt on your clipboard, you paste it into a chat, and at the end you paste
+Claude's `RESULT` line back.
+
+Type `quit` to leave without a score.
+
+### Set up the API key
+
+The API is separate from a claude.ai subscription: it has its own account and is paid per use.
+
+1. Sign in at https://platform.claude.com and add a small amount of credit under Billing.
+   Set a spend limit there too if you want a hard cap.
+2. Under API keys, create a key and copy it. It is shown only once.
+3. In the terminal, install the Claude SDK and set the key:
+   ```
+   pip install "anthropic>=2.25"
+   read -s ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+   ```
+   Paste the key after the second line and press Enter; nothing shows while you paste. It
+   lasts until you close that terminal window.
+4. Run `PYTHONPATH=src python -m academic_engine study T01 --state /tmp/try`.
+
+Treat the key like a password: never put it in the code, in git, or in a chat. If it leaks,
+delete it on the same page and make a new one. Signing in through the browser also works
+instead of a key: `ant auth login`, with the
+[ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
+
+The model is set at the top of `blocks/claude_tutor.py`. It is Claude Opus 5.6, which keeps
+requests for 30 days.
+
+### Change how Claude teaches
+
+The method is a text file: `src/academic_engine/teaching/methods/default.md`. Edit it, or
+point to another one, such as a skill's `SKILL.md`:
+
+```
+PYTHONPATH=src python -m academic_engine study --method path/to/SKILL.md
+```
+
+Only that one file is read, not other files the skill may refer to.
+
+## Connect Supabase (later)
+
+Files are the default. Supabase is built and tested with a stand-in, but not connected:
+
+1. Create a project and run `supabase/schema.sql` in its SQL editor.
+2. `pip install "supabase>=2.34"`
+3. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (a secret key, from the project's API settings)
+   the same way as the key above. The secret key skips all access rules: keep it off web pages.
+4. Add `--storage supabase` to any command.
+
+It starts empty; progress already in `state/` is not copied over.
+
 ## The blocks
 
 | Block | File | Takes | Gives |
@@ -33,12 +99,14 @@ Progress and recordings are saved in `state/`, which git ignores.
 | Input port | `ports/input_port.py` | `EngineInput` | the same, checked |
 | Course content | `stores/course_content.py` | topics | the course table |
 | Digital brain | `blocks/digital_brain.py` | topic ids | which are already known (port only, says none) |
-| Progress | `stores/progress.py` | a session's score | the progress table, with review dates |
-| Recordings | `stores/recording.py` | a session | one file per session |
+| Progress | `stores/progress.py` | a session's score and feedback | the progress table, with review dates |
+| Storage | `stores/storage.py` | the progress table, recordings | the same, saved in files or Supabase |
 | Planner | `blocks/planner.py` | both tables, exams, free days, rejections | today, this week, pace, stress test, warnings |
 | Shield | `blocks/shield_proxy.py` | today's items | accepted and rejected (stand-in, accepts all) |
 | Output port | `ports/output_port.py` | pushed items, report | `EngineOutput` |
-| Study loop | `blocks/study_loop.py` | one item and a student | score, recording |
+| Claude tutor | `blocks/claude_tutor.py` | one item, both tables, a student | score, weak spots, feedback, recording |
+| Chat tutor | `blocks/chat_tutor.py` | the same | the same |
+| Self-marked loop | `blocks/study_loop.py` | the same | the same, without feedback |
 | Swarm view | `blocks/swarm_view.py` | both tables | a read-only graph |
 
 Every input and output is defined in `types.py`. `engine.py` is the only file that knows the order.
@@ -46,7 +114,8 @@ Every input and output is defined in `types.py`. `engine.py` is the only file th
 ## What plugs in later
 
 - **Shield:** `engine.run(engine_input, push=your_function)`
-- **An app or AI tutor:** `engine.study(engine_input, topic_id, student)`, where `student` has `show(text)` and `ask(prompt)`
+- **An app or website:** `engine.study(engine_input, topic_id, student, loop=claude_tutor.run)`, where `student` has `show(text)`, `ask(prompt)` and `give(text)`
+- **Another database:** anything with the three methods in `stores/storage.py`
 - **Digital brain:** the inside of `digital_brain.query`
 
 ## Test it
@@ -54,3 +123,6 @@ Every input and output is defined in `types.py`. `engine.py` is the only file th
 ```
 python -m pytest tests
 ```
+
+No test uses a key, the network or money. Seven of them check the real Claude SDK offline and
+are skipped until `anthropic` is installed.

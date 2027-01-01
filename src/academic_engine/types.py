@@ -20,8 +20,10 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 
-# A topic counts as learned at this mastery. The Planner and StudyLoop share it.
+# A topic counts as learned at this mastery. The Planner and every study loop share it.
 GOAL_MASTERY = 0.7
+# Right on a retest counts a little less than right first time.
+RETEST_CREDIT = 0.8
 
 
 # ─── Adapter output types (shared contract between adapters and the engine) ───
@@ -197,6 +199,13 @@ class StudyLoopInput:
     course_rows: list[CourseRow]
     progress: list[ProgressRow]
     today: str              # ISO date
+    method: str = ""        # file with the teaching method, for the Claude tutors; "" = default
+    so_far: str = ""        # the conversation, when taking over from a tutor that failed
+
+
+class TutorUnavailable(Exception):
+    """A study loop can't teach right now. Says why, and keeps the conversation so far."""
+    so_far: str = ""
 
 
 @dataclass

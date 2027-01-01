@@ -2,7 +2,8 @@
 engine.py — Wires every block together.
 
 This is the only file that knows the order of blocks.
-No block imports any other block; they all import only from types.py.
+No block imports any other block. They import only types.py and, for the study
+loops, the shared helpers in teaching/.
 
 run()    the daily cycle: what should I do today?
   1. InputPort       validates the incoming EngineInput
@@ -17,16 +18,23 @@ run()    the daily cycle: what should I do today?
   8. SwarmView       builds a read-only snapshot
 
 study()  one session on one item, whenever you sit down to study:
-  StudyLoop runs the session, then Progress and Recording are saved.
+  A study loop runs the session, then the recording and progress are saved.
+  There are three loops with the same input and output:
+    study_loop    you mark yourself, no AI
+    claude_tutor  Claude teaches you through the API
+    chat_tutor    Claude teaches you in a chat, and you paste the result back
+  If the chosen loop is unavailable, `fallback` takes over where it left off.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 
 from academic_engine import types
 from academic_engine.ports import input_port, output_port
 from academic_engine.stores import course_content, progress as progress_store
 from academic_engine.stores.storage import FileStorage, Storage
+from academic_engine.teaching.conversation import Student
 from academic_engine.blocks import (
     digital_brain,
     planner,
@@ -36,6 +44,7 @@ from academic_engine.blocks import (
 )
 
 
+StudyLoop = Callable[[types.StudyLoopInput, Student], types.StudyLoopOutput]
 Push = Callable[[list[types.StudyItem]], types.ShieldResult]
 
 
@@ -110,8 +119,11 @@ def run(
 def study(
     engine_input: types.EngineInput,
     topic_id: str,
-    student: study_loop.Student,
+    student: Student,
     storage: Storage | None = None,
+    loop: StudyLoop = study_loop.run,
+    fallback: StudyLoop | None = None,
+    method: str = "",                           # teaching method file for the Claude tutors
 ) -> types.StudyLoopOutput:
     validated_input = input_port.run(engine_input)
     storage = storage or FileStorage(validated_input.state_dir)
@@ -128,15 +140,20 @@ def study(
     else:
         activity = "learn"
 
-    result = study_loop.run(
-        types.StudyLoopInput(
-            item=types.StudyItem(topic_id, row.content_type, row.kind, activity=activity),
-            course_rows=course_rows,
-            progress=progress_rows,
-            today=validated_input.today or date.today().isoformat(),
-        ),
-        student,
+    loop_input = types.StudyLoopInput(
+        item=types.StudyItem(topic_id, row.content_type, row.kind, activity=activity),
+        course_rows=course_rows,
+        progress=progress_rows,
+        today=validated_input.today or date.today().isoformat(),
+        method=method,
     )
+    try:
+        result = loop(loop_input, student)
+    except types.TutorUnavailable as problem:
+        if fallback is None:
+            raise
+        student.show(f"Switching tutor: {problem}.")
+        result = fallback(replace(loop_input, so_far=problem.so_far), student)
     storage.save_recording(result.recording, row.course_id)
     if result.update:
         storage.save_progress(progress_store.apply(progress_rows, result.update))

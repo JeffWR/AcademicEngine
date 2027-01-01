@@ -6,25 +6,47 @@ __main__.py — Run the module from the terminal.
   python -m academic_engine study [T01]    study one item (default: first on today's list)
   python -m academic_engine graph          the course graph, as Mermaid text
 
+  --tutor claude      Claude teaches you through the API (the default). If that
+                      doesn't work, it switches to the chat version by itself.
+  --tutor chat        get a prompt for a Claude chat, paste the result back (free)
+  --tutor self        no AI: you mark yourself
+  --method FILE       teach with another method, such as a skill file
   --date 2027-01-11   pretend it is another day
   --state FOLDER      keep progress somewhere else (default: state/ in this repo)
+  --storage supabase  keep progress in Supabase instead (see README.md)
 
 This is only a front end. It calls engine.run() and engine.study() like any
 other caller would.
 """
 
 import argparse
+import os
+import shutil
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
 
+try:
+    import readline  # noqa: F401  lets input() take long pastes; without it macOS cuts at 1024 characters
+except ImportError:
+    pass
+
 from academic_engine import engine
 from academic_engine.adapters import dispatcher
-from academic_engine.blocks import swarm_view
+from academic_engine.blocks import chat_tutor, claude_tutor, study_loop, swarm_view
 from academic_engine.data import stats120b
+from academic_engine.stores import supabase_storage
+from academic_engine.stores.storage import FileStorage, Storage
+from academic_engine.teaching.conversation import STOP
 from academic_engine.types import ContentPackage, EngineInput, EngineOutput, StudyItem
 
 DEFAULT_STATE = Path(__file__).resolve().parents[2] / "state"
+TUTORS = {                                  # name: (study loop, what takes over if it can't run)
+    "claude": (claude_tutor.run, chat_tutor.run),
+    "chat": (chat_tutor.run, None),
+    "self": (study_loop.run, None),
+}
 
 
 class TerminalStudent:
@@ -35,24 +57,39 @@ class TerminalStudent:
 
     def ask(self, prompt: str) -> str:
         try:
-            return input(f"\n{prompt}")
+            *above, line = f"\n{prompt}".split("\n")      # readline wants a one-line prompt
+            print("\n".join(above))
+            return input(line)
         except (EOFError, KeyboardInterrupt):   # Ctrl-D or Ctrl-C: stop, but save the recording
-            return "q"
+            return STOP
+
+    def give(self, text: str) -> None:
+        """Put it on the clipboard (Mac), or print it where there is none."""
+        if shutil.which("pbcopy"):
+            done = subprocess.run(["pbcopy"], input=text.encode(), env={**os.environ, "LC_CTYPE": "UTF-8"})
+            if done.returncode == 0:
+                print("\n(It is on your clipboard. Press Cmd-V in the chat.)")
+                return
+        print(f"\n{text}")
 
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="academic_engine", description="Plan and study Stats 120B.")
     parser.add_argument("command", choices=["today", "week", "study", "graph"])
     parser.add_argument("topic", nargs="?", help="for study: a topic such as T01 or ps-01")
+    parser.add_argument("--tutor", choices=list(TUTORS), default="claude")
+    parser.add_argument("--method", default="", help="file with a teaching method")
+    parser.add_argument("--storage", choices=["files", "supabase"], default="files")
     parser.add_argument("--date", default=date.today().isoformat(), help="YYYY-MM-DD")
     parser.add_argument("--state", default=str(DEFAULT_STATE), help="folder for progress and recordings")
     args = parser.parse_args(arguments)
 
     try:
         engine_input = _stats120b(args.date, args.state)
+        storage = supabase_storage.connect() if args.storage == "supabase" else FileStorage(args.state)
         if args.command == "study":
-            return _study(engine_input, args.topic)
-        output = engine.run(engine_input)
+            return _study(engine_input, args.topic, storage, args.tutor, args.method)
+        output = engine.run(engine_input, storage=storage)
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
@@ -78,22 +115,28 @@ def _stats120b(today: str, state_dir: str) -> EngineInput:
     )
 
 
-def _study(engine_input: EngineInput, topic: str | None) -> int:
+def _study(
+    engine_input: EngineInput, topic: str | None, storage: Storage, tutor: str, method: str
+) -> int:
     if topic:
         ids = [item.topic_id for item in engine_input.content_package.items]
         wanted = topic.lower()
         topic_id = next((i for i in ids if i.lower() == wanted or i.lower().endswith(f"-{wanted}")), topic)
     else:
-        today = engine.run(engine_input).pushed_items
+        today = engine.run(engine_input, storage=storage).pushed_items
         if not today:
             print("Nothing planned today. Name a topic to study anyway, for example: study T01")
             return 0
         topic_id = today[0].topic_id
-    result = engine.study(engine_input, topic_id, TerminalStudent())
+    loop, fallback = TUTORS[tutor]
+    result = engine.study(
+        engine_input, topic_id, TerminalStudent(), storage, loop=loop, fallback=fallback, method=method
+    )
     if result.update is None:
         print("\nNo score saved.")
     else:
-        print("\nGoal reached." if result.passed else "\nNot at the goal yet; it stays on the plan.")
+        print(f"\nFirst try {result.update.new_last_score:.0%}, final {result.update.new_mastery_score:.0%}.")
+        print("Goal reached." if result.passed else "Not at the goal yet; it stays on the plan.")
     return 0
 
 
