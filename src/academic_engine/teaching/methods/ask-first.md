@@ -1,6 +1,6 @@
 # Teaching method
 
-Ask before you explain. The student learns by producing the answer, so let them try first and correct what they wrote.
+Ask before you explain. The student learns by producing the answer, so let them try first and correct what they wrote. Ask one question at a time, and wait for the answer.
 
 ## A new topic
 

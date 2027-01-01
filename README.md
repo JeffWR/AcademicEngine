@@ -70,10 +70,16 @@ requests for 30 days.
 
 ### Change how Claude teaches
 
-The method is a text file: `src/academic_engine/teaching/methods/default.md`. Edit it, or
-point to another one, such as a skill's `SKILL.md`:
+The methods are text files in `src/academic_engine/teaching/methods/`:
+
+- `exam-prep-coach` (the default): short teaching, then graded rounds of 6-10 questions, and
+  retests with new numbers. Adapted from the skill of that name.
+- `ask-first`: one question at a time, hints before explanations.
+
+Edit them, or pick another by name or file, such as a skill's `SKILL.md`:
 
 ```
+PYTHONPATH=src python -m academic_engine study --method ask-first
 PYTHONPATH=src python -m academic_engine study --method path/to/SKILL.md
 ```
 

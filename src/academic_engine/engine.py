@@ -123,7 +123,7 @@ def study(
     storage: Storage | None = None,
     loop: StudyLoop = study_loop.run,
     fallback: StudyLoop | None = None,
-    method: str = "",                           # teaching method file for the Claude tutors
+    method: str = "",                           # teaching method, a name or a file, for the Claude tutors
 ) -> types.StudyLoopOutput:
     validated_input = input_port.run(engine_input)
     storage = storage or FileStorage(validated_input.state_dir)

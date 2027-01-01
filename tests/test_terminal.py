@@ -94,7 +94,7 @@ def test_without_a_key_study_switches_to_the_chat_and_saves_its_result(tmp_path,
     assert call("study", tmp_path) == 0
     text = capsys.readouterr().out
     assert "Switching tutor: no API key is set." in text
-    assert "120A toolkit" in text and "Teaching method" in text        # the prompt to paste
+    assert "120A toolkit" in text and "Exam prep coach" in text        # the prompt to paste
     assert "First try 50%, final 90%" in text and "Redo sums of MGFs." in text
     saved = json.loads((tmp_path / "stats120b" / "progress.json").read_text())
     row = next(r for r in saved if r["topic_id"] == "stats120b-T01")

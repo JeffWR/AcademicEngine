@@ -23,21 +23,28 @@ from academic_engine.types import (
     StudyLoopOutput,
 )
 
-DEFAULT_METHOD = Path(__file__).parent / "methods" / "default.md"
+METHODS = Path(__file__).parent / "methods"     # the built-in ones, used by name
+DEFAULT_METHOD = "exam-prep-coach"
 MARKS = {"right": 1.0, "partly": 0.5, "wrong": 0.0}
 
 RULES = """\
 You are tutoring one student, in one session, on the item below. Follow the teaching method.
-- Ask one question at a time, then wait for the answer.
+- After asking, wait for the answers. Never answer for the student.
+- You have only this conversation. Where the method calls for a file, a web page or a tracker, do the nearest thing in text; progress is saved for you.
 - The worked answers below are for you. Don't show one before the student has tried.
 - If something in the material looks wrong, say so and teach the correct version.
 - Judge each answer on its reasoning, and be honest: a generous mark hides a weak spot."""
 
 
 def method(path: str = "") -> str:
-    """The method file's text. A skill file's settings block (between --- lines) is left out."""
+    """
+    The teaching method's text, from a built-in name or a file. A skill file's
+    settings block (between --- lines) is left out.
+    """
+    path = path or DEFAULT_METHOD
+    built_in = METHODS / f"{path}.md"
     try:
-        text = Path(path or DEFAULT_METHOD).read_text(encoding="utf-8").strip()
+        text = (built_in if built_in.exists() else Path(path)).read_text(encoding="utf-8").strip()
     except (OSError, UnicodeDecodeError) as error:
         raise ValueError(f"Can't read the teaching method '{path}': {error}") from None
     if text.startswith("---\n") and "\n---" in text[4:]:

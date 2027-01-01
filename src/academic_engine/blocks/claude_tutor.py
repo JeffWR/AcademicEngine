@@ -5,7 +5,7 @@ IN:  StudyLoopInput  (item, course_rows, progress, today, method) + a Student
 OUT: StudyLoopOutput (update, recording, passed)     same shape as study_loop.py
 
 Claude gets the teaching method, the topic and your progress, then teaches and
-quizzes you one question at a time. It ends by calling finish_session with a mark
+quizzes you. It ends by calling finish_session with a mark
 for every question and a note for next time; lesson.py turns that into scores.
 
 If the API can't be used, TutorUnavailable says why and carries the conversation
@@ -68,7 +68,9 @@ FINISH_TOOL = {
 
 TERMINAL = (
     "The student reads plain text in a terminal: write maths with Unicode symbols, not LaTeX, and "
-    "don't use Markdown. Keep each message short. When the session is over, call finish_session and "
+    "don't use Markdown, even for tables; use one line per item. They can only send one line at a "
+    "time, so when you ask several questions, number them and ask for answers like: 1: ... 2: ... "
+    "Keep each message short. When the session is over, call finish_session and "
     "put your closing words in its feedback."
 )
 

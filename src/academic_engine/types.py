@@ -199,7 +199,7 @@ class StudyLoopInput:
     course_rows: list[CourseRow]
     progress: list[ProgressRow]
     today: str              # ISO date
-    method: str = ""        # file with the teaching method, for the Claude tutors; "" = default
+    method: str = ""        # teaching method for the Claude tutors: a name or a file; "" = default
     so_far: str = ""        # the conversation, when taking over from a tutor that failed
 
 

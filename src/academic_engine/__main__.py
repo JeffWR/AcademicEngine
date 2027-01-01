@@ -10,7 +10,8 @@ __main__.py — Run the module from the terminal.
                       doesn't work, it switches to the chat version by itself.
   --tutor chat        get a prompt for a Claude chat, paste the result back (free)
   --tutor self        no AI: you mark yourself
-  --method FILE       teach with another method, such as a skill file
+  --method NAME       teach with another method: ask-first, or a file such as a skill
+                      (default: exam-prep-coach)
   --date 2027-01-11   pretend it is another day
   --state FOLDER      keep progress somewhere else (default: state/ in this repo)
   --storage supabase  keep progress in Supabase instead (see README.md)
@@ -78,7 +79,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["today", "week", "study", "graph"])
     parser.add_argument("topic", nargs="?", help="for study: a topic such as T01 or ps-01")
     parser.add_argument("--tutor", choices=list(TUTORS), default="claude")
-    parser.add_argument("--method", default="", help="file with a teaching method")
+    parser.add_argument("--method", default="", help="exam-prep-coach (default), ask-first, or a file")
     parser.add_argument("--storage", choices=["files", "supabase"], default="files")
     parser.add_argument("--date", default=date.today().isoformat(), help="YYYY-MM-DD")
     parser.add_argument("--state", default=str(DEFAULT_STATE), help="folder for progress and recordings")

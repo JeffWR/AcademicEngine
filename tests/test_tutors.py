@@ -104,8 +104,17 @@ def test_the_teaching_method_can_be_swapped(tmp_path):
     chat = chat_tutor.prompt(lesson_input(method=str(skill)))
     for text in (claude.sent[0][0], chat):
         assert "Only ever ask questions." in text
-        assert "name: socratic" not in text and "Ask before you explain" not in text
-    assert "Ask before you explain" in chat_tutor.prompt(lesson_input())
+        assert "name: socratic" not in text and "Exam prep coach" not in text
+
+
+def test_exam_prep_coach_is_the_default_and_ask_first_is_still_there():
+    claude = Claude(finishes(GOOD))
+    claude_tutor.run(lesson_input(), Student(), claude)
+    for text in (claude.sent[0][0], chat_tutor.prompt(lesson_input())):
+        assert "6-10 numbered questions per round" in text and "mark guesses with ?" in text
+        assert "one question at a time" not in text.lower()          # would fight the rounds
+    other = chat_tutor.prompt(lesson_input(method="ask-first"))
+    assert "Ask before you explain" in other and "Exam prep coach" not in other
 
 
 # ── scoring ───────────────────────────────────────────────────────────────────
