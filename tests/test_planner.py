@@ -228,6 +228,46 @@ def test_pace_flag(today, done, flag):
     assert plan(today, done).pace.flag == flag
 
 
+# ── stress test ───────────────────────────────────────────────────────────────
+
+def survives(out):
+    s = out.stress_test
+    return s.sick_one_week_ok, s.unmotivated_one_week_ok, s.both_ok
+
+
+@pytest.mark.parametrize("today, expected", [      # nothing finished, 11 topics, midterm Feb 3
+    ("2027-01-04", (True, True, True)),            # 30 days left
+    ("2027-01-13", (True, True, False)),           # 21 days: both bad weeks leave 10.5
+    ("2027-01-18", (False, True, False)),          # 16 days: a sick week leaves 9
+    ("2027-01-21", (False, False, False)),         # 13 days: a half-speed week leaves 9.5
+])
+def test_bad_weeks_become_fatal_one_by_one(today, expected):
+    out = plan(today)
+    assert survives(out) == expected
+    assert any("Lock in now" in w for w in out.warnings) == (expected != (True, True, True))
+
+
+def test_warning_names_the_bad_week_and_the_numbers():
+    warning = plan("2027-01-18").stress_test.warning_message
+    assert "sick for a week" in warning
+    assert "11 topics but 9 study days before the Midterm" in warning
+
+
+def test_impossible_even_without_a_bad_week_is_lock_in():
+    out = plan("2027-01-26")                       # 8 days for 11 topics
+    assert out.pace.flag == "lock_in"
+    assert any("no longer possible" in w for w in out.warnings)
+
+
+def test_days_you_are_not_free_count_against_you():
+    assert survives(plan("2027-01-13")) != survives(plan("2027-01-13", free=WEEKDAYS))
+
+
+def test_finished_student_survives_everything():
+    out = plan("2027-02-01", done=19)
+    assert survives(out) == (True, True, True) and out.stress_test.warning_message is None
+
+
 # ── edges and warnings ────────────────────────────────────────────────────────
 
 def test_placeholder_date_is_warned_until_the_exam_passes():

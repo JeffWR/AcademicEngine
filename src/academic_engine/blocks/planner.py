@@ -19,7 +19,11 @@ Pace: the schedule is built twice, once from start_date with every topic (the
 original plan) and once from today with what is left. Comparing them gives the
 pace flag.
 
-Not here yet (later steps): stress tests, Shield rejections.
+Stress test: asks whether every unfinished topic could still get one study day
+before its exam if you lost a week, studied at half speed for a week, or both.
+If that is already impossible with no bad week, the flag is lock_in.
+
+Not here yet (a later step): Shield rejections.
 There is no daily study-time limit.
 """
 
@@ -34,6 +38,7 @@ from academic_engine.types import (
     PlannerInput,
     PlannerOutput,
     ProgressRow,
+    StressTestResult,
     StudyItem,
 )
 
@@ -69,18 +74,32 @@ def run(planner_input: PlannerInput) -> PlannerOutput:
     ]
     this_week.sort(key=lambda item: item.day)   # keeps review, learn, practice order in a day
 
+    shortfalls = _shortfalls(topics, unfinished, upcoming, today, is_free)
+    stress_test = _stress_test(topics, unfinished, upcoming, today, is_free)
+    flag = _pace_flag(topics, unfinished, original, current, today)
+    warnings = _warnings(topics, unfinished, practice, current, upcoming)
+    if shortfalls:
+        flag = "lock_in"
+        warnings.append(
+            f"Finishing on time is no longer possible at one topic a day: {'; '.join(shortfalls)}. "
+            "Lock in and choose what to double up or skip."
+        )
+    elif stress_test.warning_message:
+        warnings.append(stress_test.warning_message)
+
     return PlannerOutput(
         today=[item for item in this_week if item.day == planner_input.today],
         this_week=this_week,
         pace=PaceStatus(
-            flag=_pace_flag(topics, unfinished, original, current, today),
+            flag=flag,
             days_remaining=(_day(upcoming[0]) - today).days if upcoming else 0,
             topics_remaining=len(unfinished),
             projected_finish_date=max(
                 (days[-1].isoformat() for days, _ in current.values()), default=""
             ),
         ),
-        warnings=_warnings(topics, unfinished, practice, current, upcoming),
+        warnings=warnings,
+        stress_test=stress_test,
     )
 
 
@@ -288,6 +307,55 @@ def _practice_items(
             names = ", ".join(t.rsplit("-", 1)[-1] for t in row.details["topics"])
             items.append(_item(row, "practice", day, f"practice on {names}, for {_exam_label(exam)}"))
     return items
+
+
+# ── stress test ───────────────────────────────────────────────────────────────
+
+def _stress_test(
+    topics: list[CourseRow],
+    unfinished: list[CourseRow],
+    upcoming: list[Exam],
+    today: date,
+    is_free: Callable[[date], bool],
+) -> StressTestResult:
+    """What if a bad week started today? speeds = how much of each coming week's days count."""
+    scenarios = {
+        "sick for a week": [0.0],
+        "unmotivated for a week (half speed)": [0.5],
+        "sick for a week, then unmotivated for a week": [0.0, 0.5],
+    }
+    failed = {
+        name: short for name, speeds in scenarios.items()
+        if (short := _shortfalls(topics, unfinished, upcoming, today, is_free, speeds))
+    }
+    sick, unmotivated, both = (name not in failed for name in scenarios)
+    message = None
+    if failed:
+        name, short = next(iter(failed.items()))
+        message = f"Lock in now. If you were {name}, you could not finish on time: {'; '.join(short)}."
+    return StressTestResult(sick, unmotivated, both, message)
+
+
+def _shortfalls(
+    topics: list[CourseRow],
+    unfinished: list[CourseRow],
+    upcoming: list[Exam],
+    today: date,
+    is_free: Callable[[date], bool],
+    speeds: list[float] | None = None,
+) -> list[str]:
+    """Exams with fewer study days left than topics left to learn."""
+    short = []
+    for exam in upcoming:
+        needed = sum(t in unfinished for t in _covered(topics, exam))
+        days = 0.0
+        for n, day in enumerate(_dates(today, _day(exam))):
+            week = n // 7
+            if is_free(day):
+                days += speeds[week] if speeds and week < len(speeds) else 1.0
+        if needed > days:
+            short.append(f"{needed} topics but {days:g} study days before the {exam.name}")
+    return short
 
 
 # ── pace and warnings ─────────────────────────────────────────────────────────
