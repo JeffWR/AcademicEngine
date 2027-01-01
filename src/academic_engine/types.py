@@ -160,7 +160,7 @@ class PlannerOutput:
     this_week: list[StudyItem]
     pace: PaceStatus
     warnings: list[str]
-    stress_test: Optional[StressTestResult] = None  # None = not run (a later step)
+    stress_test: Optional[StressTestResult] = None  # None = this planner doesn't run one
 
 
 # ─── Study loop types ─────────────────────────────────────────────────────────

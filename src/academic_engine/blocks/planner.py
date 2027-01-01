@@ -1,8 +1,9 @@
 """
 planner.py — One Planner per class; swappable.
 
-IN:  PlannerInput  (course_rows, progress, exams, start_date, today, available_days)
-OUT: PlannerOutput (today, this_week, pace, warnings)
+IN:  PlannerInput  (course_rows, progress, exams, start_date, today, available_days,
+                    shield_rejections)
+OUT: PlannerOutput (today, this_week, pace, warnings, stress_test)
 
 It plans three kinds of work:
   learn     new topics, in course order. _schedule() works back from each exam:
@@ -23,8 +24,11 @@ Stress test: asks whether every unfinished topic could still get one study day
 before its exam if you lost a week, studied at half speed for a week, or both.
 If that is already impossible with no bad week, the flag is lock_in.
 
-Not here yet (a later step): Shield rejections.
-There is no daily study-time limit.
+Shield rejections: an item Shield turned down today is not offered again today.
+It moves to the next free day, and the reason goes in the warnings. Everything
+else stays where it was.
+
+Nothing new is planned before start_date. There is no daily study-time limit.
 """
 
 from collections.abc import Callable
@@ -38,6 +42,7 @@ from academic_engine.types import (
     PlannerInput,
     PlannerOutput,
     ProgressRow,
+    RejectedItem,
     StressTestResult,
     StudyItem,
 )
@@ -57,6 +62,9 @@ def run(planner_input: PlannerInput) -> PlannerOutput:
     exams = sorted(planner_input.exams, key=lambda e: e.date)
     upcoming = [e for e in exams if _day(e) > today]
     is_free = _free_day_check(planner_input.available_days)
+    begin = max(today, start)                   # no new topics before the plan starts
+    rejected = [r for r in planner_input.shield_rejections if r.item.day == planner_input.today]
+    blocked = {(r.item.activity, r.item.topic_id) for r in rejected}
 
     topics = [r for r in planner_input.course_rows if r.content_type == "lecture"]
     practice = [r for r in planner_input.course_rows if r.content_type in ("hw", "project", "test")]
@@ -64,18 +72,19 @@ def run(planner_input: PlannerInput) -> PlannerOutput:
     unfinished = [t for t in topics if not _is_finished(t, progress)]
 
     original = _schedule(topics, topics, exams, start, is_free)
-    current = _schedule(topics, unfinished, exams, today, is_free)
+    current = _schedule(topics, unfinished, exams, begin, is_free)
+    current = _without_rejected(current, blocked, today, is_free)
 
     week = [today + timedelta(days=n) for n in range(WEEK_DAYS)]
     this_week = [
-        *_review_items(topics, progress, upcoming, week, is_free),
+        *_review_items(topics, progress, upcoming, week, is_free, blocked),
         *_learn_items(topics, current, week),
-        *_practice_items(topics, practice, progress, current, upcoming, week, is_free),
+        *_practice_items(topics, practice, progress, current, upcoming, week, is_free, blocked),
     ]
     this_week.sort(key=lambda item: item.day)   # keeps review, learn, practice order in a day
 
-    shortfalls = _shortfalls(topics, unfinished, upcoming, today, is_free)
-    stress_test = _stress_test(topics, unfinished, upcoming, today, is_free)
+    shortfalls = _shortfalls(topics, unfinished, upcoming, begin, is_free)
+    stress_test = _stress_test(topics, unfinished, upcoming, begin, is_free)
     flag = _pace_flag(topics, unfinished, original, current, today)
     warnings = _warnings(topics, unfinished, practice, current, upcoming)
     if shortfalls:
@@ -86,6 +95,7 @@ def run(planner_input: PlannerInput) -> PlannerOutput:
         )
     elif stress_test.warning_message:
         warnings.append(stress_test.warning_message)
+    warnings += [_rejection_note(r, this_week) for r in rejected]
 
     return PlannerOutput(
         today=[item for item in this_week if item.day == planner_input.today],
@@ -195,6 +205,36 @@ def _spread(weights: list[int], days: int) -> list[tuple[int, int]]:
     return spans
 
 
+# ── Shield rejections ─────────────────────────────────────────────────────────
+
+def _without_rejected(
+    schedule: Schedule,
+    blocked: set[tuple[str, str]],
+    today: date,
+    is_free: Callable[[date], bool],
+) -> Schedule:
+    """Take today away from rejected topics. One with no other day gets the next free one."""
+    result: Schedule = {}
+    for topic_id, (days, exam) in schedule.items():
+        if ("learn", topic_id) in blocked:
+            later = [d for d in _dates(today + timedelta(days=1), _day(exam)) if is_free(d)]
+            days = [d for d in days if d != today] or later[:1]
+        if days:                                # none left before the exam: not planned
+            result[topic_id] = (days, exam)
+    return result
+
+
+def _rejection_note(rejection: RejectedItem, this_week: list[StudyItem]) -> str:
+    item = rejection.item
+    next_day = next(
+        (i.day for i in this_week if (i.activity, i.topic_id) == (item.activity, item.topic_id)), ""
+    )
+    return (
+        f"Shield turned down {item.activity} {item.topic_id} today: {rejection.reason}. "
+        + (f"Moved to {next_day}." if next_day else "No other day this week.")
+    )
+
+
 # ── building the week ─────────────────────────────────────────────────────────
 
 def _item(row: CourseRow, activity: str, day: date, why: str) -> StudyItem:
@@ -233,6 +273,7 @@ def _review_items(
     upcoming: list[Exam],
     week: list[date],
     is_free: Callable[[date], bool],
+    blocked: set[tuple[str, str]],
 ) -> list[StudyItem]:
     """
     The next review of each finished topic, if it falls in this week.
@@ -252,6 +293,8 @@ def _review_items(
         covered = {t.topic_id for t in _covered(topics, exam)} if exam else set()
         due = []
         for topic_id in waiting:
+            if day == week[0] and ("review", topic_id) in blocked:
+                continue
             row = progress[topic_id]
             crunch_due = date.fromisoformat(row.last_reviewed) + timedelta(days=CRUNCH_GAP)
             if day.isoformat() >= row.next_review or (topic_id in covered and day >= crunch_due):
@@ -276,6 +319,7 @@ def _practice_items(
     upcoming: list[Exam],
     week: list[date],
     is_free: Callable[[date], bool],
+    blocked: set[tuple[str, str]],
 ) -> list[StudyItem]:
     """Each untried homework or practice exam once, on the first open day it is ready."""
     by_id = {t.topic_id: t for t in topics}
@@ -294,6 +338,8 @@ def _practice_items(
         ready = max([week[0]] + [schedule[t][0][-1] + timedelta(days=1) for t in left])
         if row.content_type == "test":
             ready = max(ready, _day(exam) - timedelta(days=EXAM_WEEK))
+        if ("practice", row.topic_id) in blocked:
+            ready = max(ready, week[0] + timedelta(days=1))
         waiting.append((ready, row, exam))
 
     items: list[StudyItem] = []

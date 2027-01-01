@@ -228,6 +228,12 @@ def test_pace_flag(today, done, flag):
     assert plan(today, done).pace.flag == flag
 
 
+def test_nothing_new_is_planned_before_the_start_date():
+    out = plan("2027-01-01")
+    assert out.today == []
+    assert out.this_week[0].day == STATS120B_START
+
+
 # ── stress test ───────────────────────────────────────────────────────────────
 
 def survives(out):

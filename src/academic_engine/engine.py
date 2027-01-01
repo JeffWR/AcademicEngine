@@ -10,8 +10,9 @@ run()    the daily cycle: what should I do today?
   3. DigitalBrain    stamps already_known onto each row
   4. Progress        loads the saved mastery rows
   5. Planner         builds today's list + this week + pace flag
-  6. ShieldProxy     pushes today's items to Shield
-     └─ rejected items loop back to Planner with the reason
+  6. Shield          gets today's items through push()
+     └─ rejected items go back to the Planner with the reason, and only new
+        items are pushed again, until Shield has seen everything on offer
   7. OutputPort      packages EngineOutput
   8. SwarmView       builds a read-only snapshot
 
@@ -19,6 +20,7 @@ study()  one session on one item, whenever you sit down to study:
   StudyLoop runs the session, then Progress and Recording are saved.
 """
 
+from collections.abc import Callable
 from datetime import date
 
 from academic_engine import types
@@ -33,7 +35,10 @@ from academic_engine.blocks import (
 )
 
 
-def run(engine_input: types.EngineInput) -> types.EngineOutput:
+Push = Callable[[list[types.StudyItem]], types.ShieldResult]
+
+
+def run(engine_input: types.EngineInput, push: Push = shield_proxy.push) -> types.EngineOutput:
     # ── 1. InputPort ─────────────────────────────────────────────────────────
     validated_input = input_port.run(engine_input)
     today = validated_input.today or date.today().isoformat()
@@ -41,28 +46,10 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
 
     course_rows, progress_rows = _load_tables(validated_input)
 
-    # ── 5. Planner — first pass (no rejections yet) ───────────────────────────
-    shield_rejections: list[types.RejectedItem] = []
-
-    planner_output = planner.run(
-        types.PlannerInput(
-            course_rows=course_rows,
-            progress=progress_rows,
-            exams=validated_input.exams,
-            start_date=start_date,
-            today=today,
-            available_days=validated_input.available_days,
-            shield_rejections=shield_rejections,
-        )
-    )
-
-    # ── 6. ShieldProxy — push today's items ───────────────────────────────────
-    shield_result = shield_proxy.push(planner_output.today)
-
-    # Rejected items go back to the planner.
-    # The skeleton runs only one planning cycle; real version loops until
-    # no rejections remain or the planner has nothing left to offer.
-    if shield_result.rejected:
+    # ── 5 and 6. Plan, push, and replan whatever Shield rejects ───────────────
+    shield_result = types.ShieldResult(accepted=[], rejected=[])
+    offered: set[tuple[str, str]] = set()
+    while True:
         planner_output = planner.run(
             types.PlannerInput(
                 course_rows=course_rows,
@@ -74,6 +61,16 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
                 shield_rejections=shield_result.rejected,
             )
         )
+        # Nothing is offered twice in a day, so this always ends.
+        new = [i for i in planner_output.today if (i.activity, i.topic_id) not in offered]
+        if not new:
+            break
+        offered |= {(i.activity, i.topic_id) for i in new}
+        answer = push(new)
+        shield_result.accepted += answer.accepted
+        shield_result.rejected += answer.rejected
+        if not answer.rejected:
+            break
 
     # ── 7. OutputPort ─────────────────────────────────────────────────────────
     course_id = validated_input.content_package.course_id
@@ -89,7 +86,7 @@ def run(engine_input: types.EngineInput) -> types.EngineOutput:
 
     engine_output = output_port.run(
         types.OutputPortInput(
-            today_items=planner_output.today,
+            today_items=shield_result.accepted,
             progress_report=progress_report,
         ),
         shield_result=shield_result,

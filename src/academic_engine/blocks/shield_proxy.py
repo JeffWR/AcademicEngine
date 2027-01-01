@@ -1,21 +1,15 @@
 """
-shield_proxy.py — Stub for the external Shield system.
+shield_proxy.py — Stand-in for Shield, which lives outside this module.
 
 IN:  list[StudyItem]
 OUT: ShieldResult  (accepted, rejected)
 
-Shield is external to this module. This proxy speaks to it.
-Real version will make an HTTP call and parse Shield's response.
-
-Stub accepts everything so the full loop runs without a real Shield.
+It accepts everything, so the module runs on its own. To connect the real
+Shield, pass any function with this same shape: engine.run(engine_input, push=...).
 """
 
 from academic_engine.types import ShieldResult, StudyItem
 
 
 def push(items: list[StudyItem]) -> ShieldResult:
-    # STUB: accepts all items, rejects none.
-    return ShieldResult(
-        accepted=list(items),
-        rejected=[],
-    )
+    return ShieldResult(accepted=list(items), rejected=[])
