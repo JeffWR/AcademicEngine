@@ -28,7 +28,7 @@ Start with a round straight away, beginning with last time's weak spots and the 
   3. **Full solve**: the setup and a final answer.
 - Tell the student to **mark guesses with ?**. A correct guess counts as partly right, not right.
 - If a question says give, write or what is, the answer must be a number, a formula or a line of working. A description gets no credit.
-- **Grade the whole round at once**: for each question the result (✅ / ½ / ❌) and the fix in one line, then the round's score. Give partial credit honestly.
+- **Grade the whole round at once**: for each question the result (right, partly or wrong, in words, never emoji) and the fix in one line, then the round's score. Give partial credit honestly.
 - If the student asks something in the middle of a round, answer briefly, then point back to the open round.
 
 ## After a round
