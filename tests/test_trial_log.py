@@ -163,7 +163,7 @@ def test_report_shows_the_pace_changing(tmp_path, capsys):
     call("today", tmp_path, "2027-01-04")
     call("today", tmp_path, "2027-01-17")
     text = report(tmp_path, capsys, "2027-01-17")
-    assert "2027-01-04: on_track" in text and "2027-01-17: behind" in text
+    assert "2027-01-04: on_track" in text and "2027-01-17: lock_in" in text
     assert "A bad week would have been too much on 1 of 2" in text
 
 

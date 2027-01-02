@@ -419,7 +419,8 @@ def _pace_flag(
     """
     on_track: every topic the original plan ended before today is finished.
     behind:   at least one is not.
-    lock_in:  behind, and the next exam now needs LOCK_IN_RATIO x the planned pace.
+    lock_in:  behind, and the next exam now needs LOCK_IN_RATIO x the planned pace,
+              or new topics no longer fit before exam week.
     """
     late = [
         t for t in unfinished
@@ -429,6 +430,9 @@ def _pace_flag(
         return "on_track"
     if not current:                             # no exam left to work towards
         return "behind"
+    # Using exam week adds study days, so the pace alone would look better here, not worse.
+    if any(_in_exam_week(d, exam) for days, exam in current.values() for d in days):
+        return "lock_in"
     weights = {t.topic_id: _weight(t) for t in topics}
     next_exam = min((exam for _, exam in current.values()), key=lambda e: e.date)
     planned = _pace(original, next_exam, weights)

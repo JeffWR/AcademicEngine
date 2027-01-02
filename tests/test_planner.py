@@ -228,6 +228,14 @@ def test_pace_flag(today, done, flag):
     assert plan(today, done).pace.flag == flag
 
 
+@pytest.mark.parametrize("done", range(12))
+def test_the_flag_never_improves_while_nothing_gets_done(done):
+    order = ["on_track", "behind", "lock_in"]
+    days = [(date(2027, 1, 4) + timedelta(days=n)).isoformat() for n in range(30)]   # to the midterm
+    flags = [order.index(plan(day, done).pace.flag) for day in days]
+    assert flags == sorted(flags)
+
+
 def test_nothing_new_is_planned_before_the_start_date():
     out = plan("2027-01-01")
     assert out.today == []
