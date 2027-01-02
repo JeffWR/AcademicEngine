@@ -1,5 +1,5 @@
 """
-supabase_storage.py — Progress and recordings in Supabase. Ready, but not connected.
+supabase_storage.py — Progress and recordings in Supabase.
 
 To connect it (steps in README.md): run supabase/schema.sql in your project,
 install the client, and set SUPABASE_URL and SUPABASE_SECRET_KEY. The secret key
@@ -33,7 +33,10 @@ class SupabaseStorage:
             ).execute()
 
     def save_recording(self, entry: RecordingEntry, course_id: str) -> None:
-        self.client.table(RECORDINGS).insert({**asdict(entry), "course_id": course_id}).execute()
+        # An upsert, so saving the same session again after a lost connection is harmless.
+        self.client.table(RECORDINGS).upsert(
+            {**asdict(entry), "course_id": course_id}, on_conflict="session_id"
+        ).execute()
 
 
 def connect() -> SupabaseStorage:

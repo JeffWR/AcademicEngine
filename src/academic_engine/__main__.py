@@ -5,6 +5,8 @@ __main__.py — Run the module from the terminal.
   python -m academic_engine week           the next 7 days
   python -m academic_engine study [T01]    study one item (default: first on today's list)
   python -m academic_engine graph          the course graph, as Mermaid text
+  python -m academic_engine publish        for studying on a web page: collect finished
+                                           sessions, plan again, send out the week
   python -m academic_engine report         what happened in the last 14 days (--days N)
   python -m academic_engine dayoff [DATE]  plan nothing on that day (no date: list them)
   python -m academic_engine dayon DATE     take a day off back
@@ -36,12 +38,13 @@ try:
 except ImportError:
     pass
 
-from academic_engine import days_off, engine, trial_log
+from academic_engine import days_off, engine, publishing, trial_log
 from academic_engine.adapters import dispatcher
 from academic_engine.blocks import chat_tutor, claude_tutor, study_loop, swarm_view
 from academic_engine.data import stats120b
 from academic_engine.stores import supabase_storage
 from academic_engine.stores.storage import FileStorage, Storage
+from academic_engine.stores.supabase_storage import SupabaseStorage
 from academic_engine.teaching.conversation import STOP
 from academic_engine.types import ContentPackage, EngineInput, EngineOutput, StudyItem
 
@@ -79,7 +82,7 @@ class TerminalStudent:
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="academic_engine", description="Plan and study Stats 120B.")
-    parser.add_argument("command", choices=["today", "week", "study", "graph", "report", "dayoff", "dayon"])
+    parser.add_argument("command", choices=["today", "week", "study", "graph", "publish", "report", "dayoff", "dayon"])
     parser.add_argument("topic", nargs="?", help="for study: a topic such as T01 or ps-01; for dayoff and dayon: a date")
     parser.add_argument("--tutor", choices=list(TUTORS), default="claude")
     parser.add_argument("--method", default="", help="exam-prep-coach (default), ask-first, or a file")
@@ -92,26 +95,31 @@ def main(arguments: list[str] | None = None) -> int:
     if args.command in ("dayoff", "dayon"):                 # settings, not use: kept out of the log
         return _change_days_off(args.command, args.topic, args.state)
     log = trial_log.TrialLog(args.state, args.date)
+    by_itself = {"automatic": True} if args.command == "publish" else {}
     try:
         if args.command == "report":                        # reading the log is not using the system
             print(trial_log.report(args.state, args.date, args.days))
             return 0
-        log.add("command", command=args.command, topic=args.topic, tutor=args.tutor,
-                method=args.method, storage=args.storage)
+        if args.command != "publish":                       # nor is the morning job
+            log.add("command", command=args.command, topic=args.topic, tutor=args.tutor,
+                    method=args.method, storage=args.storage)
         return _run(args, log)
     except ValueError as error:
         if args.command != "report":
-            log.error(error)
+            log.error(error, **by_itself)
         print(error, file=sys.stderr)
         return 1
     except BaseException as error:                          # a bug or Ctrl-C: note it, don't hide it
-        log.error(error)
+        log.error(error, **by_itself)
         raise
 
 
 def _run(args: argparse.Namespace, log: trial_log.TrialLog) -> int:
     engine_input = _stats120b(args.date, args.state)
-    storage = supabase_storage.connect() if args.storage == "supabase" else FileStorage(args.state)
+    online = args.storage == "supabase" or args.command == "publish"    # publishing needs a place both can reach
+    storage = supabase_storage.connect() if online else FileStorage(args.state)
+    if args.command == "publish":
+        return _publish(engine_input, storage, args.method, log)
     if args.command == "study":
         return _study(engine_input, args.topic, storage, args.tutor, args.method, log)
     output = engine.run(engine_input, storage=storage)
@@ -181,6 +189,22 @@ def _study(
     else:
         print(f"\nFirst try {result.update.new_last_score:.0%}, final {result.update.new_mastery_score:.0%}.")
         print("Goal reached." if result.passed else "Not at the goal yet; it stays on the plan.")
+    return 0
+
+
+def _publish(engine_input: EngineInput, storage: SupabaseStorage, method: str, log: trial_log.TrialLog) -> int:
+    collected = []
+
+    def note(session, loop_input, result):
+        log.web_session(session, result)
+        collected.append(result)
+
+    output = publishing.publish(
+        engine_input, storage, publishing.SupabaseDesk(storage.client), method, collected=note
+    )
+    log.plan(output, automatic=True)
+    print(f"Collected {len(collected)} finished session(s), and sent out the week.")
+    _print_today(output)
     return 0
 
 

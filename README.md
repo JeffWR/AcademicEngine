@@ -105,17 +105,48 @@ PYTHONPATH=src python -m academic_engine study --method path/to/SKILL.md
 
 Only that one file is read, not other files the skill may refer to.
 
-## Connect Supabase (later)
+## Connect Supabase
 
-Files are the default. Supabase is built and tested with a stand-in, but not connected:
+Files are the default. Supabase keeps the same things online, and is needed for `publish`:
 
 1. Create a project and run `supabase/schema.sql` in its SQL editor.
-2. `pip install "supabase>=2.34"`
-3. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (a secret key, from the project's API settings)
-   the same way as the key above. The secret key skips all access rules: keep it off web pages.
-4. Add `--storage supabase` to any command.
+2. Install the client: `python3 -m venv .venv && .venv/bin/pip install "supabase>=2.34"`
+3. Put the project's address in `state/supabase_url`:
+   ```
+   echo "https://YOUR-PROJECT.supabase.co" > state/supabase_url
+   ```
+4. Create a secret key under API Keys in the project's settings, and save it in the Mac's
+   Keychain. It asks for the key twice and shows nothing while you paste:
+   ```
+   security add-generic-password -U -a "$USER" -s academic-engine-supabase -w
+   ```
 
-It starts empty; progress already in `state/` is not copied over.
+The secret key skips all access rules: keep it off web pages and out of git and chats.
+
+For the other commands, set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` yourself and add
+`--storage supabase`. It starts empty; progress already in `state/` is not copied over.
+
+## Study on a web page
+
+```
+./publish.sh
+```
+
+This collects the sessions finished since last time, scores them, plans again, and sends out the
+next 7 days. Run it each morning. A plan lasts a week, so a missed morning only means that new
+scores haven't changed it yet.
+
+The page itself is not part of this module. It works with three tables:
+
+| Table | Who writes it | What it holds |
+|---|---|---|
+| `academic_plan` | `publish` | the week, the pace and the warnings, one row per course |
+| `academic_items` | `publish` | each topic's instructions for the tutor, with worked answers |
+| `academic_sessions` | the page | one conversation with Claude, and its result when finished |
+
+The page has to call Claude from a server, with `academic_items.instructions` as the system prompt,
+and save the same result as the `finish_session` tool in `blocks/claude_tutor.py`. Only the secret
+key can read or write these tables. Any other access is for the page's own project to grant.
 
 ## The blocks
 
@@ -132,6 +163,7 @@ It starts empty; progress already in `state/` is not copied over.
 | Output port | `ports/output_port.py` | pushed items, report | `EngineOutput` |
 | Claude tutor | `blocks/claude_tutor.py` | one item, both tables, a student | score, weak spots, feedback, recording |
 | Chat tutor | `blocks/chat_tutor.py` | the same | the same |
+| Publishing | `publishing.py` | finished web sessions, both tables | saved scores, the week and its items online |
 | Self-marked loop | `blocks/study_loop.py` | the same | the same, without feedback |
 | Swarm view | `blocks/swarm_view.py` | both tables | a read-only graph |
 

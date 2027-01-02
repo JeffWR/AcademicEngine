@@ -125,28 +125,10 @@ def study(
     fallback: StudyLoop | None = None,
     method: str = "",                           # teaching method, a name or a file, for the Claude tutors
 ) -> types.StudyLoopOutput:
-    validated_input = input_port.run(engine_input)
-    storage = storage or FileStorage(validated_input.state_dir)
-    course_rows, progress_rows = _load_tables(validated_input, storage)
-    row = next((r for r in course_rows if r.topic_id == topic_id), None)
-    if row is None:
+    storage = storage or FileStorage(engine_input.state_dir)
+    loop_input = session_inputs(engine_input, storage, method).get(topic_id)
+    if loop_input is None:
         raise ValueError(f"No topic '{topic_id}' in this course")
-    studied = {p.topic_id for p in progress_rows if p.mastery_score >= types.GOAL_MASTERY}
-
-    if row.content_type != "lecture":
-        activity = "practice"
-    elif topic_id in studied:
-        activity = "review"
-    else:
-        activity = "learn"
-
-    loop_input = types.StudyLoopInput(
-        item=types.StudyItem(topic_id, row.content_type, row.kind, activity=activity),
-        course_rows=course_rows,
-        progress=progress_rows,
-        today=validated_input.today or date.today().isoformat(),
-        method=method,
-    )
     try:
         result = loop(loop_input, student)
     except types.TutorUnavailable as problem:
@@ -154,10 +136,40 @@ def study(
             raise
         student.show(f"Switching tutor: {problem}.")
         result = fallback(replace(loop_input, so_far=problem.so_far), student)
-    storage.save_recording(result.recording, row.course_id)
-    if result.update:
-        storage.save_progress(progress_store.apply(progress_rows, result.update))
+    save(result, loop_input, storage)
     return result
+
+
+def session_inputs(
+    engine_input: types.EngineInput, storage: Storage, method: str = ""
+) -> dict[str, types.StudyLoopInput]:
+    """What a study loop needs for each item of the course, by topic_id."""
+    validated_input = input_port.run(engine_input)
+    course_rows, progress_rows = _load_tables(validated_input, storage)
+    studied = {p.topic_id for p in progress_rows if p.mastery_score >= types.GOAL_MASTERY}
+
+    def activity(row: types.CourseRow) -> str:
+        if row.content_type != "lecture":
+            return "practice"
+        return "review" if row.topic_id in studied else "learn"
+
+    return {
+        row.topic_id: types.StudyLoopInput(
+            item=types.StudyItem(row.topic_id, row.content_type, row.kind, activity=activity(row)),
+            course_rows=course_rows,
+            progress=progress_rows,
+            today=validated_input.today or date.today().isoformat(),
+            method=method,
+        )
+        for row in course_rows
+    }
+
+
+def save(result: types.StudyLoopOutput, loop_input: types.StudyLoopInput, storage: Storage) -> None:
+    """Keep a session's recording, and its score if it has one."""
+    storage.save_recording(result.recording, loop_input.course_rows[0].course_id)
+    if result.update:
+        storage.save_progress(progress_store.apply(loop_input.progress, result.update))
 
 
 def _load_tables(

@@ -13,6 +13,27 @@ What to set up, expand or change. Tick things off as they are done.
       notes, and most of the material is from UCSB's version of the course.
 - [ ] **Review the trial** with the `report` command, and add what you find to this list.
 
+The trial runs Monday, January 4 to Sunday, January 17, 2027. If you change something during it, note the
+day, so the report can be read as before and after.
+
+## After the trial: package it for other people
+
+Your goal: either a separate website where clients pay, or a file that other people can use themselves.
+
+- [ ] **Choose which one,** using what the trial shows. The file is much less work, because each person runs
+      it with their own Claude key. A paid website also needs the last four points below.
+- [ ] **Separate your course from the engine.** Stats 120B, with your folder names, is inside the code today.
+      Other people need a way to add their own course, which is the course builder's job.
+- [ ] **Check what you may share.** Slides, homework and exams belong to the people who wrote them, so a
+      product probably can't include them. Ask before selling anything built on them.
+- [ ] **Choose the licence and who can see the code.** The repo is public, under the licence in `LICENSE`.
+- [ ] **Website: accounts.** The tables hold one student today. Each person's data has to be kept apart.
+- [ ] **Website: who pays for Claude.** Work out the cost per session from the trial, then set a price and a
+      limit per person.
+- [ ] **Website: payments.**
+- [ ] **Website: other students' data.** Conversations and scores are personal, so it needs a privacy policy
+      and a way to delete an account.
+
 ## After the trial: split off the course builder
 
 The big redesign. Written down from a summary of your call, so check that it says what you meant.
@@ -43,8 +64,10 @@ already finished changes.
       - Suggestion, not decided: a match only sets a starting guess, and the first session is a quick
         quiz. Do well and it stays a review; otherwise it becomes new learning again. That way a wrong
         match can't make you skip something you need.
-- [ ] **Supabase:** ready but not connected. Decide whether to copy over the progress saved in files,
+- [ ] **Supabase:** `publish` uses it. Decide whether to copy over the progress saved in files,
       which doesn't happen by itself.
+- [ ] **Publish by itself every morning.** For now you run `./publish.sh`. A scheduled job may need
+      your permission once, because macOS protects the Desktop folder.
 
 ## After the trial: teaching
 
@@ -56,6 +79,7 @@ already finished changes.
       only as separate reviews.
 - [ ] **Check Claude's marking.** Compare some of its marks with the worked answers. With
       `--tutor self` you mark yourself.
+- [ ] **Photos of handwritten work.** On the web page you type your answers.
 - [ ] **Answers on several lines.** In the terminal a whole round has to fit on one line.
 
 ## After the trial: split up the planner
@@ -87,6 +111,8 @@ Suggestions, not decided:
 
 ## After the trial: Stats 120B content
 
+- [ ] Likelihood ratio tests are in your study notes but aren't one of the 19 topics, so they are never
+      planned. Add them if your syllabus has them.
 - [ ] T17, T18 and T19 have no slide deck, and T18 has no links at all.
 - [ ] T07 has no practice questions. T02, T08 and T11 have one each.
 - [ ] Problem Sets 2, 3, 4 and 6, the MT2 practice problems and the final have no solutions linked.

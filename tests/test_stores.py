@@ -90,7 +90,7 @@ def test_progress_saved_before_feedback_existed_still_loads(tmp_path):
     assert (row.mastery_score, row.weak_spots, row.feedback) == (0.9, [], "")
 
 
-# ── Supabase (not connected; a stand-in client that keeps rows in memory) ─────
+# ── Supabase (a stand-in client that keeps rows in memory) ─────
 
 class FakeSupabase:
     def __init__(self):
@@ -113,12 +113,8 @@ class FakeQuery:
         return self
 
     def upsert(self, rows, on_conflict):
+        rows = rows if isinstance(rows, list) else [rows]
         self.rows.update({tuple(r[k] for k in on_conflict.split(",")): r for r in rows})
-        return self
-
-    def insert(self, row):
-        assert row["session_id"] not in self.rows
-        self.rows[row["session_id"]] = row
         return self
 
     def execute(self):
@@ -157,7 +153,7 @@ def test_schema_has_every_column_the_code_writes():
     from pathlib import Path
     from academic_engine.types import ProgressRow
     schema = (Path(__file__).parents[1] / "supabase" / "schema.sql").read_text()
-    first, second = schema.split("create table academic_recordings")
+    first, second = schema.split("create table if not exists academic_recordings")
     assert all(f"\n  {f.name} " in first for f in fields(ProgressRow))
     assert all(f"\n  {name} " in second for name in [f.name for f in fields(RecordingEntry)] + ["course_id"])
 

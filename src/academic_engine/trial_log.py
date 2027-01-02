@@ -4,7 +4,8 @@ trial_log.py — Keeps what happened while you use the system, so you can review
 TrialLog   writes one line per event to <state folder>/trial_log.jsonl
 report()   reads that file and sums up the last days as Markdown
 
-Events: command, plan, session, switch (of tutor), error.
+Events: command, plan, session, switch (of tutor), error. What publish does by itself is
+marked automatic, so a day only counts as used when you did something.
 It only watches. Nothing reads the log to make a decision, and a log that can't be
 written never stops a study session. Conversations and keys are never written here.
 """
@@ -45,7 +46,7 @@ class TrialLog:
         except (OSError, TypeError, ValueError) as problem:
             print(f"(Trial log not written: {problem})", file=sys.stderr)
 
-    def plan(self, output: EngineOutput) -> None:
+    def plan(self, output: EngineOutput, **data: Any) -> None:
         progress = output.progress_report
         self.add(
             "plan",
@@ -62,10 +63,37 @@ class TrialLog:
                 {"activity": r.item.activity, "topic": r.item.topic_id, "reason": r.reason}
                 for r in output.rejected_items
             ],
+            **data,
         )
 
-    def error(self, problem: BaseException) -> None:
-        self.add("error", type=type(problem).__name__, message=_without_secrets(str(problem)))
+    def error(self, problem: BaseException, **data: Any) -> None:
+        self.add("error", type=type(problem).__name__, message=_without_secrets(str(problem)), **data)
+
+    def web_session(self, session: dict, result: StudyLoopOutput) -> None:
+        """A session that took place on a web page, noted on the day it was done."""
+        began, ended = (datetime.fromisoformat(session[k]) for k in ("started_at", "ended_at"))
+        self._session(
+            session["topic_id"], session["activity"], "web", (ended - began).total_seconds(), result,
+            day=session["day"],
+        )
+
+    def _session(
+        self, topic: str, activity: str, tutor: str, seconds: float, result: StudyLoopOutput, **data: Any
+    ) -> None:
+        update = result.update
+        self.add(
+            "session",
+            topic=topic,
+            activity=activity,
+            tutor=tutor,
+            minutes=round(seconds / 60, 1),
+            first_try=update.new_last_score if update else None,     # None = no score
+            final=update.new_mastery_score if update else None,
+            passed=result.passed,
+            weak_spots=result.recording.weak_spots,
+            feedback=result.recording.feedback,
+            **data,
+        )
 
     def watch(self, *tutors: tuple[str, Loop] | None) -> list[Loop | None]:
         """The same study loops, each noting what it did. The clock runs across a switch of tutor."""
@@ -80,18 +108,9 @@ class TrialLog:
                     self.add("switch", topic=loop_input.item.topic_id, tutor=name,
                              reason=_without_secrets(str(problem)))
                     raise
-                update = result.update
-                self.add(
-                    "session",
-                    topic=loop_input.item.topic_id,
-                    activity=loop_input.item.activity,
-                    tutor=name,
-                    minutes=round((_now() - began[0]).total_seconds() / 60, 1),
-                    first_try=update.new_last_score if update else None,     # None = no score
-                    final=update.new_mastery_score if update else None,
-                    passed=result.passed,
-                    weak_spots=result.recording.weak_spots,
-                    feedback=result.recording.feedback,
+                item = loop_input.item
+                self._session(
+                    item.topic_id, item.activity, name, (_now() - began[0]).total_seconds(), result
                 )
                 return result
             return run
@@ -192,7 +211,7 @@ _NEEDED = {
 
 
 def _days(window: list[str], until: str, events: list[dict], off: list[str]) -> str:
-    used = {e["day"] for e in events}
+    used = {e["day"] for e in events if not e.get("automatic")}
     missed = [d for d in window if d not in [*used, *off] and d != until]   # the last day may not be over
     off = [d for d in off if d in window]
     text = f"Used on {len(used)} of {len(window)} days."

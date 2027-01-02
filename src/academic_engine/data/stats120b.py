@@ -40,7 +40,7 @@ STATS120B_EXAMS = [
     Exam(name="Final", date="2027-03-19"),
 ]
 
-_BASE   = Path("/Users/jeffwr/Desktop/WINTER(Q2)/STATS120B_ProbStats2")
+_BASE   = Path.home() / "Desktop" / "WINTER(Q2)" / "STATS120B_ProbStats2"
 _SLIDES = _BASE / "sources" / "ucsb_slides"
 _HW     = _BASE / "exams_practice" / "ucsb_pstat120b" / "homework"
 _EXAMS  = _BASE / "exams_practice" / "ucsb_pstat120b"
